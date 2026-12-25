@@ -29,3 +29,18 @@ Model calls: 71, of which 6 failed ({'http 400': 6}). Messages by path: {'backup
 | HARD-TA-03 | missing reattempt |
 | HARD-TA-06 | missing rto |
 | HARD-TA-15 | not handed to the desk |
+
+## Correction: HARD-HI-07 was a scoring mismatch, not a wrong address
+
+The test set expects the house line with Hindi digits (मकान नंबर १४). The app stores digits as 0-9
+(मकान नंबर 14). The landmark and pincode are identical, and so is the house line once both sides use 0-9.
+The scorer now converts digits on both sides of an address comparison, and nothing else. The table above
+is left as it was measured.
+
+| Score | en | hi | hinglish | ta | all | Wrong writes |
+|---|---|---|---|---|---|---|
+| As measured (commit a317352) | 14/15 | 9/15 | 12/15 | 12/15 | 47/60 | 2 (HI-05, HI-07) |
+| With the correction | 14/15 | 10/15 | 12/15 | 12/15 | 48/60 | 1 (HI-05) |
+
+After the run, HI-05 was fixed (commit 97f128a). Rerun alone, it booked the delivery. The model answered
+differently that time, so the new guard is proven by unit tests, not by the model run.
