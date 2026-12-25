@@ -20,7 +20,7 @@ Order matters. The first match wins.
 | 3a | A number beside a month name or date word, with no address signal ("30 December") | Treated as step 6, in any case: it is a date |
 | 4 | **Address mode**: the case is `ADDRESS_ISSUE` with no address confirmed yet, or we last asked for an address part, or the draft action is `address` | See "Address mode" below |
 | 5 | Phone numbers removed first, then any address signal in what is left | A day or slot word with no house line and no pincode: not an address, step 6. Otherwise local, see below |
-| 5a | The message has a comma and no non-address cue | Local `unclear`: ask a clarifying question |
+| 5a | No non-address cue, and two or more comma-separated fragments of three words or fewer (a "yes" or "ok" part does not count) | Local `unclear`: ask a clarifying question |
 | 6 | Anything else | Mask phone numbers, emails, digit runs of 4 or more, and this case's stored name and address line. Then call the LLM |
 
 **Address signals:** a listed address word; a house-number shape (`B-17`, `12/4`, `#302`); a run of 5 to 7 digits, or 3 and 3 digits with a space or hyphen.
@@ -48,6 +48,9 @@ The LLM receives the masked message, the reason code and the last question type.
 ### Limits of redaction
 This lowers the risk of leakage. It does not remove it, and no document or demo may claim that it does.
 - A free-form address with no digit, no listed word, no house-number shape and no comma, sent in a case that is not about an address, reaches step 6 and the LLM.
+- An address with no listed word or digit whose comma parts are longer than three words reaches the LLM. Until
+  25 December 2026 any comma held a message back, which held back ordinary sentences too: the hard test lost a
+  correction that way and booked the earlier slot.
 - A comma-separated address that also holds a cue word ("Sunrise Meadows, Old Mill, please come") reaches the LLM.
 - A landmark beside a day word, with no house line or pincode ("Kal Bhairav temple ke paas"), is read as not an address and reaches the LLM.
 - A customer's name or another person's name typed in free text is masked only if it is the stored name.

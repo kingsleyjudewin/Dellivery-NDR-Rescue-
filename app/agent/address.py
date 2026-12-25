@@ -54,6 +54,17 @@ def is_phrase(text: str, candidates: list[str]) -> bool:
     return words(text) in {words(phrase) for phrase in candidates}
 
 
+def made_of(text: str, candidates: list[str]) -> bool:
+    """The whole message is candidates one after another, with nothing else."""
+    said = words(text).split()
+    known = [words(phrase).split() for phrase in candidates]
+    reached = {0}
+    for start in range(len(said)):
+        if start in reached:
+            reached |= {start + len(phrase) for phrase in known if said[start:start + len(phrase)] == phrase}
+    return bool(said) and len(said) in reached
+
+
 # ---- address parsing ----
 
 @dataclass(frozen=True)
@@ -107,6 +118,8 @@ LINE_END = re.compile(
     re.IGNORECASE,
 )
 HOUSE_SHAPE = re.compile(r"#\s?\d+|\b[A-Za-z]-\d+\b|\b\d+/\d+\b")
+# What is left around a pincode once its digits are taken out: "pin hai", "my pincode is".
+PIN_WORDS = re.compile(r"(?:(?:my|mera|the|pin|code|pincode|number|no|is|hai|पिन|कोड|पिनकोड|है|பின்கோடு)\.?\s*)+", re.IGNORECASE)
 TIME_WORDS = ["am", "pm", "oclock", "baje", "बजे", "மணிக்கு", "மணி"]
 
 
@@ -167,7 +180,9 @@ def _split_landmark(segment: str) -> tuple[str, str | None]:
 
 
 def _is_chatter(part: str) -> bool:
-    """A part about days or times, with nothing that looks like an address."""
+    """A part about days, times or the pincode's label, with nothing that looks like an address."""
+    if PIN_WORDS.fullmatch(part):
+        return True
     timed = has_phrase(part, phrases("days", "weekdays", "slots") + TIME_WORDS)
     return timed and not (HOUSE_SHAPE.search(part) or has_phrase(part, phrases("address_words")))
 

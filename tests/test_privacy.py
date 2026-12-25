@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.address import parse_address
 from app.agent.privacy import Case, mask, prepare
 from tests.gold import gold_rows
 from tests.test_address import MESSY
@@ -86,4 +87,24 @@ def test_gold_messages_leak_nothing():
 def test_the_language_of_a_locally_handled_message(text, language):
     case = Case("ADDRESS_ISSUE", pending="address" if text == "yes" else None)
     assert prepare(text, case).understanding.language == language
+
+
+def test_an_ordinary_sentence_with_a_comma_is_read_by_the_model():
+    plain = Case("CUSTOMER_NOT_REACHABLE")
+    for sentence in ("That works for us, go ahead with it", "ok, leave it with the guard downstairs"):
+        assert prepare(sentence, plain).masked == sentence
+    for fragments in ("Alpha Meadows, Beta Fields", "yes, Alpha Meadows, Beta Fields, Gamma Hill"):
+        assert prepare(fragments, plain).masked is None
+
+
+def test_several_yes_phrases_together_are_a_yes_only_when_confirming():
+    confirming = Case("CUSTOMER_NOT_REACHABLE", pending="slot")
+    assert prepare("yes ok", confirming).understanding.intent == "yes"
+    assert prepare("yes ok but friday", confirming).understanding is None
+    assert prepare("yes ok", Case("CUSTOMER_NOT_REACHABLE")).understanding is None
+
+
+def test_the_pincode_label_does_not_stay_in_the_house_line():
+    parts = parse_address("House 7 Alpha Road, Beta temple ke paas 560038 pin code hai")
+    assert parts.line1 == "House 7 Alpha Road" and parts.pincode == "560038"
 

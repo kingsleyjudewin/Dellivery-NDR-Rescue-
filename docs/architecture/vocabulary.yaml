@@ -84,8 +84,8 @@ abuse:
 
 question_words:
   en: ["what", "which", "why", "when", "who", "where", "how"]
-  hi: ["क्या", "कौन", "कौनसा", "क्यों", "कब", "कहाँ", "कैसे", "कितना"]
-  hinglish: ["kya", "kaun", "kaunsa", "konsa", "kyun", "kyon", "kab", "kahan", "kaise", "kitna"]
+  hi: ["क्या", "कौन", "कौनसा", "क्यों", "कब", "कहाँ", "कैसे", "कैसा", "कैसी", "कितना"]
+  hinglish: ["kya", "kaun", "kaunsa", "konsa", "kyun", "kyon", "kab", "kahan", "kaise", "kaisa", "kaisi", "kitna"]
   ta: ["என்ன", "எது", "ஏன்", "எப்போது", "யார்", "எங்கே", "எவ்வளவு", "enna", "yen", "eppo", "evlo"]
 
 # A number beside one of these, or beside a month name, is a date and not an address.

@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 from app.agent.address import (VOCAB, AddressParts, has_address_signal, has_phrase, is_phrase, normalise,
-                               parse_address, phrases)
+                               made_of, parse_address, phrases)
 from app.agent.rules import Understanding
 
 SINGLE_FIELDS = ("line1", "landmark", "pincode")
@@ -58,6 +58,10 @@ def prepare(text: str, case: Case) -> Prepared:
             if case.pending:
                 return _local(text, answer)
             return _local(text, "acknowledge" if case.closed and answer == "yes" else "unclear")
+    if case.pending:  # several yes phrases together, such as "haan ji sahi hai", are still a yes
+        for answer in ("yes", "no"):
+            if made_of(text, phrases(answer)):
+                return _local(text, answer)
     if is_phrase(text, phrases("acknowledge")):
         return _local(text, "acknowledge")
     if _is_calendar_date(text):
@@ -66,9 +70,16 @@ def prepare(text: str, case: Case) -> Prepared:
         return _while_collecting(text, case)
     if has_address_signal(text):
         return Prepared(masked=mask(text, case)) if _is_about_timing(text) else _read_locally(text, case)
-    if "," in text and not has_phrase(text, phrases(*NON_ADDRESS_CUES)):
+    if _looks_listed(text) and not has_phrase(text, phrases(*NON_ADDRESS_CUES)):
         return _local(text, "unclear")  # may be an address written without any word we know: ask
     return Prepared(masked=mask(text, case))
+
+
+def _looks_listed(text: str) -> bool:
+    """Two or more short fragments between commas, as an address is written. A sentence has longer parts,
+    and a leading "yes" or "ok" is not a fragment of an address."""
+    parts = [p for p in text.split(",") if p.strip() and not made_of(p, phrases("yes", "no", "acknowledge"))]
+    return len(parts) >= 2 and all(len(p.split()) <= 3 for p in parts)
 
 
 def _is_calendar_date(text: str) -> bool:
