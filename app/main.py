@@ -55,7 +55,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
         try:
             await apply_schema(pool)
             async with new_http_client(settings.tms_base_url, tms_transport) as tms_http, \
-                    httpx.AsyncClient(timeout=10, transport=llm_transport) as llm_http:
+                    httpx.AsyncClient(timeout=20, transport=llm_transport) as llm_http:
                 app.state.pool, app.state.settings = pool, settings
                 app.state.service = build_service(settings, pool, tms_http, llm_http)
                 app.state.visitors = Limiter(limit=REQUESTS_PER_MINUTE)

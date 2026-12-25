@@ -131,13 +131,13 @@ def _day_and_slot(text: str) -> tuple[str, str]:
 
 
 def _local(text: str, intent: str, day: str = "none", slot: str = "none", address: AddressParts | None = None) -> Prepared:
-    language = _local_language(text)
+    language = local_language(text)
     result = Understanding(intent=intent, day=day, day_of_month=None, slot=slot, question="none",
                            language=language, abusive=False)
     return Prepared(understanding=result, address=address)
 
 
-def _local_language(text: str) -> str:
+def local_language(text: str) -> str:
     """"unknown" keeps the conversation's language: a bare number or "STOP" says nothing about it."""
     if re.search(r"[\u0900-\u097f]", text):
         return "hi"

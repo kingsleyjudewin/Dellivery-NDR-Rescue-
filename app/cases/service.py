@@ -10,7 +10,8 @@ from datetime import date, datetime
 
 from psycopg import errors
 
-from app.agent import privacy, replies
+from app.agent import backup, privacy, replies
+from app.agent.understand import UNCLEAR
 from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address
 from app.cases import store
 from app.crypto import Crypto
@@ -27,6 +28,7 @@ ADDRESS_QUESTIONS = {"ask_address": "address", "ask_line1": "line1", "ask_landma
 CONFIRMING = {"reattempt": "slot", "address": "address", "prepaid": "prepaid", "rto": "rto"}
 DONE = {"reattempt": "done_reattempt", "address": "done_address", "prepaid": "done_prepaid", "rto": "done_return"}
 CORRECTABLE = {"address": ("NOT_SERVICEABLE", "BAD_PINCODE"), "reattempt": ("SUNDAY", "BAD_DATE", "BAD_SLOT")}
+AFTER_MODEL_SECONDS = 4  # of the request's budget, kept back for the TMS and the reply
 
 
 class NotFound(Exception):
@@ -94,10 +96,10 @@ class Service:
         if await store.is_opted_out(self.pool, case) or (case["owner"] == "human" and case["stage"] != "closed"):
             return []  # recorded; the agent stays silent
         prepared = await self._prepare(case, text)
-        understanding = prepared.understanding or await self.understand(
-            masked=prepared.masked, reason_code=case["reason_code"],
-            last_question=await store.last_question(self.pool, case["id"]), case_id=case["id"])
-        await store.save_understanding(self.pool, case["id"], message_id, understanding.model_dump())
+        understanding, path = prepared.understanding, "rules"
+        if understanding is None:
+            understanding, path = await self._ask_model(case, prepared.masked, deadline)
+        await store.save_understanding(self.pool, case["id"], message_id, understanding.model_dump() | {"path": path})
         if understanding.language != "unknown" and understanding.language != case["language"]:
             await store.set_language(self.pool, case["id"], understanding.language)
             case["language"] = understanding.language
@@ -105,6 +107,15 @@ class Service:
             return await self._opt_out(case, message_id, deadline)
         case, decision, tms_failed = await self._decide(case, understanding, prepared.address, deadline)
         return await self._carry_out(case, message_id, decision, tms_failed, deadline)
+
+    async def _ask_model(self, case, masked, deadline) -> tuple[Understanding, str]:
+        """The LLM, and only if it fails, the word-matching backup."""
+        understanding = await self.understand(
+            masked=masked, reason_code=case["reason_code"], case_id=case["id"],
+            last_question=await store.last_question(self.pool, case["id"]), deadline=deadline - AFTER_MODEL_SECONDS)
+        if understanding is not UNCLEAR:
+            return understanding, "llm"
+        return backup.recognise(masked, case["stage"] == "awaiting_confirmation"), "backup"
 
     async def _prepare(self, case, text) -> privacy.Prepared:
         pii = self.crypto.decrypt(case["pii_enc"]) if case["pii_enc"] else {}

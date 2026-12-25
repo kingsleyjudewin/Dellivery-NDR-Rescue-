@@ -139,7 +139,7 @@ CREATE TRIGGER events_append_only BEFORE UPDATE ON events FOR EACH ROW EXECUTE F
 -- No foreign key and no purge: an opt-out outlives every other record.
 CREATE TABLE opt_outs (
   tenant_id   text NOT NULL,
-  phone_hash  text NOT NULL,
+  phone_hash  text NOT NULL,                        -- for eval tenants 'awb:<awb>': test NDRs share one phone
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, phone_hash)
 );

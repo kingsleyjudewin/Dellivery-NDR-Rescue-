@@ -102,6 +102,8 @@ Opt-out does not wait for the processing lease, the LLM or the TMS. One transact
 
 After the commit, the request sends that row like any other write: the same idempotency key, retried until the request's time budget ends. Only then does the worker take over, and after that the desk. The single confirmation is returned whether or not the TMS accepted it. No result of the sync removes the `opt_outs` row or reopens the case.
 
+**Scope.** For a desk tenant the block is by phone number, across all its orders. For an eval tenant it is by AWB, and only cases of that AWB are closed. Reason: every NDR made with `POST /v1/sandbox/ndr` carries the same number (TMS_FINDINGS.md), so a phone does not identify a person there, and one test of STOP would silence every later test on that key. Real customer data must never be loaded under an eval tenant.
+
 A repeated STOP gets no second reply. STOP on a closed case inserts the opt-out and the outbox row and leaves the case as it was. A write already confirmed before the STOP still settles, and its result is recorded without a message.
 
 ## Workflows by reason

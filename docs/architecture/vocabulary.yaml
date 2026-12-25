@@ -44,6 +44,26 @@ refuse:
   hinglish: ["nahi chahiye", "wapas le jao", "cancel karo", "return kar do"]
   ta: ["வேண்டாம்", "ரத்து செய்யுங்கள்", "திருப்பி அனுப்புங்கள்", "vendam", "venda"]
 
+# The four lists below are used only by the backup, when the LLM fails (agent/backup.py).
+pay_online:
+  en: ["pay online", "online payment", "pay by upi", "upi link", "payment link", "pay now"]
+  hi: ["ऑनलाइन भुगतान", "ऑनलाइन पेमेंट", "ऑनलाइन पैसे", "पेमेंट लिंक", "यूपीआई से"]
+  hinglish: ["online payment", "online pay", "upi link", "payment link", "upi se", "pay karta", "pay kar"]
+  ta: ["ஆன்லைனில் செலுத்த", "ஆன்லைனில் பணம்", "ஆன்லைன் பேமெண்ட்", "online pay panren", "upi la"]
+
+deny_order:
+  en: ["did not order", "didnt order", "never ordered", "not ordered", "not my order"]
+  hi: ["ऑर्डर नहीं किया", "ऑर्डर ही नहीं", "मेरा ऑर्डर नहीं"]
+  hinglish: ["order nahi kiya", "order hi nahi", "mera order nahi"]
+  ta: ["ஆர்டர் செய்யவில்லை", "ஆர்டர் பண்ணல", "order pannala"]
+
+# Turns a day or a payment word around ("not tomorrow"), so the backup gives up.
+negation:
+  en: ["not", "no", "dont", "cant", "cannot", "wont", "never"]
+  hi: ["नहीं", "नही", "मत"]
+  hinglish: ["nahi", "nahin", "nai", "mat"]
+  ta: ["இல்லை", "வேண்டாம்", "முடியாது", "illa", "illai", "vendam", "mudiyathu"]
+
 wants_offer:
   en: ["discount", "refund", "cashback", "free delivery", "compensation"]
   hi: ["छूट", "रिफंड", "डिस्काउंट", "मुफ़्त डिलीवरी"]
