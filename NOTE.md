@@ -1,0 +1,42 @@
+# Note to Ritu: NDR rescue pilot
+
+**A booked rescue is not a confirmed delivery.** The sandbox never showed a "delivered" status, so nothing here
+proves that a parcel reached anyone. I cannot yet measure your RTO or re-attempt targets.
+
+## What works
+- The agent asks in English, Hindi, Hinglish or Tamil, repeats the date or address back, and writes only after a yes.
+- New slot, corrected address (pincode checked first), switch to online payment, return, STOP.
+- A booking is saved before it is sent and retried with the same key, so a lost answer does not book twice.
+- One reminder, then your desk. Your team sees every conversation, can take over, act and close.
+
+## What is not done
+- **No message reaches a phone.** Customers use a web chat link; there is no WhatsApp or SMS connection.
+- Free hosting: **new NDRs are not picked up while nobody is using the app**, so "within 30 minutes" is not met.
+- One shared desk password. No native speaker has checked the Hindi, Hinglish or Tamil.
+- The free AI service is often slow or unavailable; a word list then handles simple replies.
+
+## Where the brief and the call pull apart
+| Said | Also said | What I did |
+|---|---|---|
+| Reach every customer within 30 minutes | 473 of 2,000 sample failures fall between midnight and 6 AM | No quiet hours unless you set them |
+| Reach every customer | The TMS allows 30 calls a minute per key, and drops webhooks | Poll the TMS; contact second attempts first, 50 cases open at most |
+| Success: fewer returns, more delivered re-attempts | The sandbox reports no delivery | Count "rescues booked" and call them that |
+
+## Cost per rescued shipment: estimate ₹0.92
+From 30 test conversations (15 rescues booked) on my machine: 116 messages at ₹0.115 each before GST (Meta's
+India rate card) plus AI tokens at paid prices, ₹90 a dollar. Nothing was billed. Excludes GST, hosting (free
+now; about $13 a month if paid), and your desk's time. It is well under your ₹10.
+
+## Results from the live system
+_To be filled from the live link. Not yet measured there._
+
+## You need to decide
+1. Which channel: WhatsApp (needs a business number and approved message templates) or SMS.
+2. Quiet hours, against the 30-minute target.
+3. The desk contact that angry customers are given.
+4. Paid hosting, so new failures are contacted when nobody is watching.
+5. Whether your TMS can report delivery. Without it the targets cannot be measured.
+
+## Next steps
+Connect one channel; pilot one brand; have native speakers check the wording; add personal desk logins; match
+rescues to delivery results for four weeks before claiming any change in returns.
