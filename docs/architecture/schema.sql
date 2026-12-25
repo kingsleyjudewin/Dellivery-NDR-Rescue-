@@ -109,13 +109,15 @@ CREATE TABLE tms_writes (
   last_http_status int,
   last_error      text,
   evidence        jsonb,                            -- what the read-back showed, no PII
+  replaced_at     timestamptz,                      -- the customer later confirmed a different booking (A1 is false)
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (case_id, action, decision_no)
+  UNIQUE (case_id, action, decision_no),
+  CHECK (replaced_at IS NULL OR status IN ('acknowledged','verified'))  -- an unsettled write is never set aside
 );
 -- The double-booking guard: at most one live re-attempt per NDR, whatever the code does.
 CREATE UNIQUE INDEX one_live_reattempt ON tms_writes (tenant_id, ndr_id)
-  WHERE action = 'reattempt' AND status <> 'rejected';
+  WHERE action = 'reattempt' AND status <> 'rejected' AND replaced_at IS NULL;
 CREATE INDEX tms_writes_due ON tms_writes (next_try_at) WHERE status IN ('pending','unknown','acknowledged');  -- Q5
 
 -- Append-only timeline.

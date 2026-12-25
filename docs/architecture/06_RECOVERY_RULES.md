@@ -119,7 +119,7 @@ A repeated STOP gets no second reply. STOP on a closed case inserts the opt-out 
 
 The reason sets the first question only. Any customer can take any path: someone marked "not reachable" may correct an address.
 
-The address question asks for all three parts because the TMS endpoint requires them, and the stored address does not show which part is wrong.
+The address question asks for all three parts because the desk needs them, and the stored address does not show which part is wrong. The TMS itself does not require a landmark.
 
 Wording in four languages is in `replies.yaml`, which `replies.py` loads.
 
@@ -169,8 +169,7 @@ A closed case never changes stage. Its row and timeline are kept.
 | any | STOP | Opt-out |
 | opted_out | Anything else | Recorded, no reply |
 | any other | `acknowledge` ("ok", "thanks") | Repeat the outcome once, then stay silent. No desk work |
-| address, prepaid, closed_politely | A valid request (reschedule, fix_address, pay_online, refuse, deny_order) | check_shipment. If it allows a change: linked case, then the decision table. Otherwise desk |
-| reattempt | Any request | Desk, until A1 is tested: a second booking must never be made |
+| reattempt, address, prepaid, closed_politely | A valid request (reschedule, fix_address, pay_online, refuse, deny_order) | check_shipment. If it allows a change: linked case, then the decision table. Otherwise desk |
 | rto, superseded, closed_by_desk | Anything | Desk |
 | any | Anything not listed above | Desk |
 
@@ -178,7 +177,7 @@ A closed case never changes stage. Its row and timeline are kept.
 
 **Desk:** the linked case is created with stage `awaiting_customer`, owner `human` and reason `after_close`, so it appears in the queue. The customer gets `to_desk` once.
 
-A message sent to a closed case's conversation id is handled by the newest case linked to it, so the evaluator and the chat page keep one id. Which shipment statuses allow a change is unknown until the probe runs (U7); until then every reopening goes to the desk.
+A message sent to a closed case's conversation id is handled by the newest case linked to it, so the evaluator and the chat page keep one id. A change is allowed when the shipment status is `NDR` or `REATTEMPT_SCHEDULED` and it is not opted out (TMS_FINDINGS.md). A changed re-attempt marks the old booking `replaced_at` in the same transaction that saves the new one. The same date and slot as the live booking writes nothing.
 
 ## Reminder
 One reminder, at `next_action_at`. If there is still no reply at the second time, set owner to human with reason `no_reply`. The database refuses a second reminder.

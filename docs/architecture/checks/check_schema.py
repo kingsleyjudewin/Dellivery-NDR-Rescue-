@@ -85,6 +85,13 @@ ok("a link to another NDR's case is refused", fails(E.ForeignKeyViolation, LINK,
 ok("a link to another tenant's case is refused", fails(E.ForeignKeyViolation, LINK, ("t2", "p1", "Ap1", old, 0)))
 ok("an idempotency key cannot be reused by a linked case", fails(E.UniqueViolation, W, (new, "p1", "address", 2, "key-p1", "pending")))
 
+# A changed booking: the old one is set aside on purpose, and only once it has settled
+again_case = case("rb"); c.execute(W, (again_case, "rb", "reattempt", 1, "rb-1", "unknown"))
+ok("an unsettled booking cannot be set aside", fails(E.CheckViolation, "UPDATE tms_writes SET replaced_at=now() WHERE idempotency_key='rb-1'"))
+c.execute("UPDATE tms_writes SET status='verified' WHERE idempotency_key='rb-1'")
+c.execute("UPDATE tms_writes SET replaced_at=now() WHERE idempotency_key='rb-1'"); c.execute(W, (again_case, "rb", "reattempt", 2, "rb-2", "pending"))
+ok("a replaced booking allows one new one, and still only one", fails(E.UniqueViolation, W, (again_case, "rb", "reattempt", 3, "rb-3", "pending")))
+
 # Opt-out: one transaction, and nothing about the sync can undo it
 GUARD = """WITH g AS (SELECT c.id FROM cases c JOIN ndrs n USING (tenant_id, ndr_id) WHERE c.id=%s AND c.owner='agent' AND c.version=%s
   AND NOT EXISTS (SELECT 1 FROM opt_outs o WHERE o.tenant_id=c.tenant_id AND o.phone_hash=n.phone_hash) FOR UPDATE OF c)

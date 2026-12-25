@@ -18,7 +18,7 @@ if TYPE_CHECKING:  # type hint only: importing address.py would read vocabulary.
     from app.agent.address import AddressParts
 
 REQUESTS = ("reschedule", "fix_address", "pay_online", "refuse", "deny_order")
-REOPENABLE = ("address", "prepaid", "closed_politely")
+REOPENABLE = ("reattempt", "address", "prepaid", "closed_politely")
 ADDRESS_FIELDS = ("line1", "landmark", "pincode")
 FIRST_QUESTION = {"ADDRESS_ISSUE": "ask_address", "CUSTOMER_REFUSED": "ask_refused", "COD_NOT_READY": "ask_cod"}
 KNOWN_REASONS = ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED", *FIRST_QUESTION)

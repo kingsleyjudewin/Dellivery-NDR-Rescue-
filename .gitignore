@@ -19,4 +19,4 @@ __pycache__/
 .pytest_cache/
 
 # TMS probe output: may hold phone numbers
-tms_probe_report.json
+tms_probe_report*.json

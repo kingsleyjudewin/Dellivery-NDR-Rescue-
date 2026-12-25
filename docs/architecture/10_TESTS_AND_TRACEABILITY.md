@@ -90,8 +90,8 @@ The 300-conversation run is a **rules test**: meanings are built by hand from th
 ## Known limitations
 - Redaction is incomplete; see "Limits of redaction" in 05. Outbound request payloads are not yet tested, because no LLM client exists.
 - Hindi, Hinglish and Tamil words and replies are provisional (U8).
-- Every reopening goes to the desk until the probe answers U7.
-- A second booking after a successful one goes to the desk until A1 is tested.
+- A changed booking replaces the old one in the shipment read; whether the courier's run also drops it is not visible.
+- A failed write was never observed on the sandbox, so that behaviour is only tested against the fake TMS.
 - During address collection, a remark with no listed cue is not understood.
 - "Valid slot" means allowed by the rules, not confirmed capacity.
 - Fraud and payment failures are handed to the desk, not resolved.

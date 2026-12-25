@@ -1,6 +1,6 @@
 # 07 TMS integration
 
-Only documented endpoints are used. Response shapes are unknown until the probe runs (U1), so all response reading lives in `tms/client.py` and `tms/verify.py`.
+Only documented endpoints are used. Real response shapes are in `TMS_FINDINGS.md`. All response reading lives in `tms/client.py` and `tms/verify.py`.
 
 ## Client
 | Setting | Value |
@@ -75,7 +75,7 @@ Status becomes `unknown` **before** sending. If the process dies mid-request, th
 
 **Opt-out** is an outbox write. It is saved together with the local suppression (06), retried in the request with the same key until the time budget ends, then by the worker, like any write. The customer gets the confirmation either way. Its failure changes nothing locally.
 
-**The last guard** is the `one_live_reattempt` index. It holds even if every line above has a bug.
+**The last guard** is the `one_live_reattempt` index. It allows one booking per NDR that is neither rejected nor replaced, even if every line above has a bug.
 
 ## Timeline
 Each attempt, unknown, acknowledgement and verification is a new event with its own time. A late result adds an event and never edits an old one. The console shows "Requested 14:02, no answer 14:02, confirmed 14:03".

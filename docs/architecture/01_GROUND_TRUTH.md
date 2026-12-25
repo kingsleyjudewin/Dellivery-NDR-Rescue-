@@ -56,6 +56,8 @@ Labels: **F** verified fact, **R** requirement, **A** assumption, **U** unknown.
 | A6 | Reminder at 45 minutes, desk at 90 | Change configuration |
 | A7 | An address fix needs no separate booking (matches the gold data) | Ask for a slot after the address |
 
+Tested on the sandbox on 25 December: **A1 is false**, A2 and A3 are true. U1, U2 and U7 are answered in `TMS_FINDINGS.md`; U6 was not observed.
+
 ## Unknowns
 | ID | Question | Who or what answers it | Blocks |
 |---|---|---|---|

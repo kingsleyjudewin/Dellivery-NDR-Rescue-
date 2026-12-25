@@ -7,4 +7,4 @@
 **Advantages.** Tested: 20 parallel bookings leave one; a send after takeover or opt-out inserts nothing.
 **Disadvantages.** Some rules live in SQL; a crashed request blocks its case for up to 90 seconds.
 **Consequences.** Schema changes need `check_schema.py` to pass.
-**Reconsider when** the TMS is shown to replace earlier bookings: relax `one_live_reattempt`.
+**Amended 25 Dec 2026.** The sandbox replaces the earlier booking. `one_live_reattempt` now ignores a settled booking that the customer has replaced (`replaced_at`).

@@ -256,7 +256,7 @@ def closed(outcome, **values):
 REQUEST = said("reschedule", day="tomorrow", slot="morning")
 
 
-@pytest.mark.parametrize("outcome", ["address", "prepaid", "closed_politely"])
+@pytest.mark.parametrize("outcome", ["reattempt", "address", "prepaid", "closed_politely"])
 def test_reopening_checks_the_shipment_first_then_links_a_new_case(outcome):
     assert decide(REQUEST, closed(outcome)).action == Action("check_shipment")
     assert decide(REQUEST, closed(outcome, shipment_check="allows_change")).action == Action("new_case")
@@ -264,7 +264,7 @@ def test_reopening_checks_the_shipment_first_then_links_a_new_case(outcome):
     assert (names(blocked), blocked.action.reason) == (["to_desk"], "after_close")
 
 
-@pytest.mark.parametrize("outcome", ["reattempt", "rto", "superseded", "closed_by_desk"])
+@pytest.mark.parametrize("outcome", ["rto", "superseded", "closed_by_desk"])
 def test_other_outcomes_go_to_the_desk(outcome):
     got = decide(REQUEST, closed(outcome))
     assert got.action == Action("hand_off", "after_close", "reschedule") and got.stage == "closed"
@@ -293,8 +293,8 @@ def test_thanks_after_opting_out_stays_silent():
 
 
 def test_stop_on_a_closed_case_opts_out_and_leaves_it_closed():
-    got = decide(said("opt_out"), closed("reattempt"))
-    assert (got.action, got.stage, got.outcome) == (Action("opt_out"), "closed", "reattempt")
+    got = decide(said("opt_out"), closed("rto"))
+    assert (got.action, got.stage, got.outcome) == (Action("opt_out"), "closed", "rto")
 
 
 def test_fraud_on_a_closed_case_is_recorded_for_audit():
