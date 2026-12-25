@@ -10,6 +10,7 @@ import asyncio
 import json
 import statistics
 import sys
+import time
 import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -46,6 +47,7 @@ PRICE_IN, PRICE_OUT, INR_PER_USD = 0.25, 1.50, 88.0  # 09; the exchange rate is 
 
 
 PER_MINUTE = 11  # inputs started a minute: the free tier allows 15 requests, and retries need room
+SECONDS_A_TRY = 120
 ROUNDS = 3  # tries of the whole app call, so a refused request is not scored as a wrong label
 
 
@@ -59,13 +61,15 @@ class Cached:
         self.pace = Limiter(limit=PER_MINUTE)
 
     async def __call__(self, *, masked, reason_code, last_question, case_id, deadline=None):
-        """The deadline is ignored: waiting for the pace must not use up a request's time budget."""
+        """The request's deadline is replaced: waiting for the pace must not use up its time budget. Each try
+        still gets one, or a spent daily quota would have it sleep for hours."""
         key = (masked, reason_code, last_question)
         async with self.locks[key]:
             if key not in self.done:
                 for _ in range(ROUNDS):
                     await self.pace.acquire("model", float("inf"))
-                    result = await self.real(masked=masked, reason_code=reason_code, last_question=last_question, case_id=case_id)
+                    result = await self.real(masked=masked, reason_code=reason_code, last_question=last_question, case_id=case_id,
+                                             deadline=time.monotonic() + SECONDS_A_TRY)
                     if result is not llm.UNCLEAR:
                         break
                 if result is llm.UNCLEAR:
