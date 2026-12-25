@@ -134,4 +134,4 @@ The courier's free-text remark is never shown.
 ## Provider
 `understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. A provider failure is treated like invalid output: one retry, then `unclear`, so the customer is asked again and the desk gets the case after two in a row. Opt-out, plain yes or no and address flows work without the provider.
 
-**First choice: Gemini 3.1 Flash-Lite, paid tier.** The free tier may use content to improve Google's products, so it is ruled out. Move to Gemini 3.8 Flash only if the test set shows a real gain.
+**First choice: Gemini 3.1 Flash-Lite.** For the hackathon the free tier is accepted (decision of 25 December 2026). It may use content to improve Google's products and allows 15 requests a minute, so **move to the paid tier before any real customer data is sent**. Move to Gemini 3.8 Flash only if the test set shows a real gain.

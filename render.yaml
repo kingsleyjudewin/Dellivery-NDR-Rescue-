@@ -1,0 +1,33 @@
+# One always-on web service and one paid Postgres. Creating these costs money: see docs/DEPLOY.md.
+services:
+  - type: web
+    name: dellivery-rescue
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dellivery-rescue-db
+          property: connectionString
+      - key: LLM_API_KEY
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: PII_PEPPER
+        sync: false
+      - key: DESK_CONTACT
+        sync: false
+      - key: EVAL_ENDPOINTS_ENABLED
+        value: "true"
+
+databases:
+  - name: dellivery-rescue-db
+    plan: 0.1c-256mb
+    region: singapore
+    postgresMajorVersion: "16"
+    ipAllowList: []

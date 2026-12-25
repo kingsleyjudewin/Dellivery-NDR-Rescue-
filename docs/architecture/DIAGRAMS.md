@@ -203,7 +203,7 @@ flowchart LR
   end
   R --> P
   R --> T[TMS sandbox]
-  R --> L[LLM, paid tier]
+  R --> L[LLM]
   V[Secrets in host settings] --> R
 ```
 

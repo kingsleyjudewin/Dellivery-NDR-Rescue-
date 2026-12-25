@@ -58,3 +58,9 @@ test NDRs only). The raw report is git-ignored.
 - A change after a booked re-attempt is allowed (01, A1). Only the latest booking is live; the old row is marked `replaced_at`.
 - A linked case is allowed only when the shipment status is `NDR` or `REATTEMPT_SCHEDULED` and `opted_out` is false.
 - Read-back treats `PREPAID_PENDING` as the payment change.
+
+## Phone numbers
+The 200 seeded NDRs read had 200 different phone numbers. `POST /v1/sandbox/ndr` gave **the same number every
+time**. Suppression after STOP is by phone, as designed, so after one STOP on a key every NDR later created on
+that key starts with no messages. Test STOP last, or on its own key.
+
