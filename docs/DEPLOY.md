@@ -4,7 +4,7 @@ None of these needs a card. If any screen asks for payment, stop: something is s
 
 ## 1. Keys and secrets (keep them in a password manager)
 1. **A new Gemini API key** at <https://aistudio.google.com/apikey>. Delete the old one, which was pasted into a chat.
-2. **A Groq key** (optional) at <https://console.groq.com/keys>.
+2. **A new Groq key** (optional) at <https://console.groq.com/keys>. Delete the old one, which was pasted into a chat.
 3. Two secrets. Changing them later makes stored data unreadable:
    ```bash
    uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # ENCRYPTION_KEY
@@ -22,12 +22,8 @@ None of these needs a card. If any screen asks for payment, stop: something is s
 4. Do not create tables. The app does it on its first start.
 
 ## 3. GitHub and Render (the app)
-1. Create an empty **private** GitHub repository, then:
-   ```bash
-   git remote add origin <your repository URL>
-   git push -u origin main
-   ```
-2. Sign up at <https://render.com>. **New > Blueprint**, choose the repository. It reads `render.yaml`.
+1. The code is on GitHub: `kingsleyjudewin/Dellivery-NDR-Rescue-` (public), branch `main`.
+2. Sign up at <https://render.com>. **New > Blueprint**, choose that repository. It reads `render.yaml`.
 3. The screen must show one **Free** web service and **no database**.
 4. Enter the values when asked: `DATABASE_URL` (from Neon), `LLM_API_KEY`, `GROQ_API_KEY` (or leave it empty),
    `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_CONTACT`, `TMS_API_KEY`, `DESK_PASSWORD`.
