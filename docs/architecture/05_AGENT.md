@@ -5,9 +5,9 @@
 |---|---|
 | Intent, tone, language, day words, slot, yes or no | Identity, calendar dates, slots, addresses, pincodes, stage changes, writes, wording, opt-out, handoff |
 
-One LLM call per customer message, at most. Intent interpretation and address processing are separate: **the LLM never extracts, receives or checks an address.** Opening messages, opt-out, plain yes or no, and everything said while an address is being collected need no LLM.
+One LLM call per customer message, at most. Intent interpretation and address processing are separate: **the LLM never extracts or checks an address, and address-like text is never sent to it.** Opening messages, opt-out and plain yes or no need no LLM. While an address is being collected, only a message that is clearly about something else may reach it.
 
-Words the app recognises by itself are in `vocabulary.yaml` (yes, no, opt-out, control phrases, days, weekdays, months, slots, address words). Its Hindi, Hinglish and Tamil entries are provisional until a native speaker reviews them.
+Words the app recognises by itself are in `vocabulary.yaml` (yes, no, opt-out, refusal, offer, abuse, question words, request for a person, days, weekdays, months, slots, address words). Its Hindi, Hinglish and Tamil entries are provisional until a native speaker reviews them.
 
 ## Privacy gate: `privacy.prepare(text, case)`
 Order matters. The first match wins.
@@ -17,19 +17,27 @@ Order matters. The first match wins.
 | 1 | Normalise: NFKC, Hindi and Tamil digits to 0-9, trim | |
 | 2 | Whole message is an exact opt-out word, or the message contains an opt-out phrase | Local: `opt_out`. This has priority over every other reading |
 | 3 | Whole message is a listed yes or no | Confirmation pending: local `yes` or `no`. Nothing pending: local `unclear` |
-| 4 | **Address mode**: the case is `ADDRESS_ISSUE` with no address confirmed yet, or we last asked for an address part, or the draft action is `address` | Local, see below. Never the LLM |
+| 4 | **Address mode**: the case is `ADDRESS_ISSUE` with no address confirmed yet, or we last asked for an address part, or the draft action is `address` | See "Address mode" below |
 | 5 | Phone numbers removed first, then any address signal in what is left | Local, see below. Never the LLM |
 | 6 | Anything else | Mask phone numbers, emails, digit runs of 4 or more, and this case's stored name and address line. Then call the LLM |
 
 **Address signals:** a listed address word; a house-number shape (`B-17`, `12/4`, `#302`); a run of 5 to 7 digits, or 3 and 3 digits with a space or hyphen.
 
-**Local processing (steps 4 and 5),** first match wins:
+**Address mode (step 4),** first match wins:
+1. Any digit or address word: local processing. Never the LLM.
+2. A non-address cue from `vocabulary.yaml` (day, weekday or slot word, refusal, offer, abuse, question word, request for a person): mask as in step 6, then call the LLM.
+3. We asked for one address part: the whole text is that part.
+4. Otherwise `unclear`: the agent asks for the missing part again, locally.
+
+**Local processing** (address mode with a digit or address word, and step 5), first match wins:
 1. A control phrase (refuse, wants_offer, wants_human) gives that intent.
-2. `parse_address` finds any part: `fix_address` with those parts.
-3. Day or slot words from `vocabulary.yaml`: `reschedule`.
+2. `parse_address` finds any part, or a pincode of the wrong length: `fix_address` with what it found. If we asked for the house line or the landmark and the parser finds neither a pincode nor a landmark marker, the whole text is that part, unless it holds a day or slot word.
+3. Day or slot words: `reschedule`.
 4. The message mentions an address but holds no part ("the address is wrong"): `fix_address` with every part missing.
 5. We asked for exactly one address part: the whole text is that part.
-6. Otherwise `unclear`. The agent asks again, field by field, and the second time sends the case to the desk.
+6. Otherwise `unclear`.
+
+A second `unclear` in a row sends the case to the desk (06).
 
 **Phone numbers** are 10 digits starting 6 to 9, with or without `+91`, `91` or `0`, and with any spaces, hyphens, dots or brackets between the digits. Any other run of 7 or more digits with such separators is masked too. The same function filters the logs.
 
@@ -40,7 +48,9 @@ This lowers the risk of leakage. It does not remove it, and no document or demo 
 - A free-form address with no digit, no listed word and no house-number shape, sent in a case that is not about an address, reaches step 6 and the LLM.
 - A customer's name or another person's name typed in free text is masked only if it is the stored name.
 - A phone number written in words is not detected.
-- In address mode, a question or off-topic remark is read as `unclear`, because no LLM is used there.
+- In address mode, a message with no digit and no address word goes to the LLM when it holds a cue. An address written that way, such as "behind the Sunday market" with no listed word, would be sent.
+- In address mode, a remark with no cue is treated as the address part asked for, or read as `unclear`.
+- A question containing an address word ("what is the address?") is handled locally.
 
 Tests must inspect the **actual outbound request body** for every test case, not only the output of `prepare`. That test belongs to the step that builds `understand.py`.
 

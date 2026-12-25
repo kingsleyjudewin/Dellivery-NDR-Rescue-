@@ -3,7 +3,7 @@
 ## Threats
 | Threat | Control | Remaining risk |
 |---|---|---|
-| Customer data reaches the LLM provider | Privacy gate; no LLM while an address is collected; address signals stay local; paid tier | Redaction is not complete: see "Limits of redaction" in 05 |
+| Customer data reaches the LLM provider | Privacy gate; address-like text stays local, and during collection only clear non-address messages reach the LLM; paid tier | Redaction is not complete: see "Limits of redaction" in 05 |
 | Prompt injection | LLM has no tools, returns fixed values, and never writes replies | Wrong intent, caught by confirmation |
 | TMS key leak | Fernet encryption, deleted 7 days after last use, filtered from logs | Anyone with the environment secret can decrypt |
 | Reading another tenant's case | Every query includes `tenant_id`; ids are random UUIDs | The eval contract has no login |

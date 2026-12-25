@@ -72,7 +72,7 @@ The database half of R4, R8, R11, R14 and R21 passes in `check_schema.py`. They 
 - Hindi, Hinglish and Tamil words and replies are provisional (U8).
 - Every reopening goes to the desk until the probe answers U7.
 - A second booking after a successful one goes to the desk until A1 is tested.
-- Off-topic remarks and questions during address collection are read as unclear.
+- During address collection, a remark with no listed cue is not understood.
 - "Valid slot" means allowed by the rules, not confirmed capacity.
 - Fraud and payment failures are handed to the desk, not resolved.
 - A write confirmed before a STOP is still carried out.

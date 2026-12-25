@@ -60,7 +60,7 @@ sequenceDiagram
   participant L as LLM
   participant R as rules
   S->>P: prepare(text, case)
-  alt opt-out, yes or no, address mode or address signal
+  alt opt-out, yes or no, or address-like text
     P-->>S: local result
   else other text
     P-->>S: masked text

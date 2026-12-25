@@ -36,7 +36,7 @@ ids = re.findall(r"^\| (R\d+[ab]?) \|", T["10_TESTS_AND_TRACEABILITY.md"], re.M)
 chk("requirement ids are defined once and resolve", len(ids) == len(set(ids)) and used <= set(ids) | {"R4"}, used - set(ids))
 chk("12 diagrams", dg.count("```mermaid") == 12)
 voc = yaml.safe_load((R/"vocabulary.yaml").read_text()); langs = {"en","hi","hinglish","ta"}
-flat = {k: voc[k] for k in ("yes","no","opt_out_exact","opt_out_phrases","refuse","wants_offer","wants_human","address_words")}
+flat = {k: voc[k] for k in ("yes","no","opt_out_exact","opt_out_phrases","refuse","wants_offer","wants_human","abuse","question_words","address_words")}
 groups = dict(flat, **{f"{g}.{k}": v for g in ("days","weekdays","months","slots") for k, v in voc[g].items()})
 chk("vocabulary: every list has 4 languages", all(set(v) == langs and all(v.values()) for v in groups.values()), [k for k,v in groups.items() if set(v) != langs])
 chk("vocabulary: 4 day words, 7 weekdays, 12 months, 4 slots", [len(voc[g]) for g in ("days","weekdays","months","slots")] == [4,7,12,4])

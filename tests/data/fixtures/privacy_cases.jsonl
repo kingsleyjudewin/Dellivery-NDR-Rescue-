@@ -7,7 +7,7 @@
 {"id": "address-house-shape-only", "text": "99/7 Sample Gardens", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["99/7 Sample Gardens"]}
 {"id": "address-spaced-pincode", "text": "it is 999 999", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["999 999"]}
 {"id": "address-mode-no-signal", "text": "Sample Gardens behind the old mill", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["Sample Gardens"]}
-{"id": "address-mode-day-words", "text": "kal shaam ko bhej do", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": null, "route": "local", "intent": "reschedule", "must_not_leak": []}
+{"id": "address-mode-day-words", "text": "kal shaam ko bhej do", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": []}
 {"id": "landmark-answer", "text": "Test Water Tank", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "landmark", "route": "local", "intent": "fix_address", "must_not_leak": ["Test Water Tank"]}
 {"id": "stop-exact", "text": "STOP!", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "opt_out", "must_not_leak": []}
 {"id": "stop-phrase", "text": "stop bhejna band karo", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "opt_out", "must_not_leak": []}
@@ -16,3 +16,39 @@
 {"id": "yes-pending", "text": "Haan sahi hai", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": "slot", "asked": null, "route": "local", "intent": "yes", "must_not_leak": []}
 {"id": "yes-contextless", "text": "yes", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "unclear", "must_not_leak": []}
 {"id": "no-contextless", "text": "நீங்கள் சொன்னது இல்லை", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-day", "text": "please come tomorrow evening", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-question", "text": "which order is this?", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-refusal", "text": "I dont want it", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-offer", "text": "give me a discount", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-abuse", "text": "you are useless", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-human", "text": "I want to talk to a person", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "en-mode-landmark-answer", "text": "SBI ATM", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "landmark", "route": "local", "intent": "fix_address", "must_not_leak": ["SBI ATM"]}
+{"id": "en-mode-no-cue", "text": "Sample Gardens", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "unclear", "must_not_leak": ["Sample Gardens"]}
+{"id": "en-mode-digit-and-day", "text": "tomorrow after 5", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "reschedule", "must_not_leak": []}
+{"id": "hi-mode-day", "text": "कल शाम को भेज दीजिए", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hi-mode-question", "text": "यह कौन सा ऑर्डर है?", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hi-mode-refusal", "text": "मुझे नहीं चाहिए", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hi-mode-offer", "text": "छूट दीजिए", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hi-mode-abuse", "text": "तुम लोग बेकार हो", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hi-mode-human", "text": "किसी व्यक्ति से बात करनी है", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hi-mode-landmark-answer", "text": "पानी की टंकी", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "landmark", "route": "local", "intent": "fix_address", "must_not_leak": ["पानी की टंकी"]}
+{"id": "hi-mode-no-cue", "text": "नमूना बाग", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "unclear", "must_not_leak": ["नमूना बाग"]}
+{"id": "hi-mode-digit-and-day", "text": "कल 5 बजे", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "reschedule", "must_not_leak": []}
+{"id": "hinglish-mode-day", "text": "kal shaam ko bhej do", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hinglish-mode-question", "text": "yeh kaunsa order hai", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hinglish-mode-refusal", "text": "mujhe nahi chahiye", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hinglish-mode-offer", "text": "discount milega toh lunga", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hinglish-mode-abuse", "text": "tum log bekaar ho", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hinglish-mode-human", "text": "agent se baat karao", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "hinglish-mode-landmark-answer", "text": "Paani Tanki", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "landmark", "route": "local", "intent": "fix_address", "must_not_leak": ["Paani Tanki"]}
+{"id": "hinglish-mode-no-cue", "text": "Namuna Bagh", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "unclear", "must_not_leak": ["Namuna Bagh"]}
+{"id": "hinglish-mode-digit-and-day", "text": "kal 5 baje", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "reschedule", "must_not_leak": []}
+{"id": "ta-mode-day", "text": "நாளை மாலை அனுப்புங்கள்", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "ta-mode-question", "text": "இது என்ன ஆர்டர்?", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "ta-mode-refusal", "text": "எனக்கு வேண்டாம்", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "ta-mode-offer", "text": "தள்ளுபடி கொடுங்கள்", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "ta-mode-abuse", "text": "நீங்கள் பயனற்றவர்கள்", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "ta-mode-human", "text": "மனிதரிடம் பேச வேண்டும்", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "ta-mode-landmark-answer", "text": "அரசு பள்ளி", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "landmark", "route": "local", "intent": "fix_address", "must_not_leak": ["அரசு பள்ளி"]}
+{"id": "ta-mode-no-cue", "text": "மாதிரி தோட்டம்", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "unclear", "must_not_leak": ["மாதிரி தோட்டம்"]}
+{"id": "ta-mode-digit-and-day", "text": "நாளை 5 மணிக்கு", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "address", "route": "local", "intent": "reschedule", "must_not_leak": []}

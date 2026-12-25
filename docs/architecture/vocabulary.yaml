@@ -1,8 +1,8 @@
 # Words the app recognises without the LLM. Reply wording lives in replies.yaml, not here.
 # PROVISIONAL: drafted by an AI. The hi, hinglish and ta lists need review by native speakers.
 #
-# Matching: NFKC, lower case, punctuation removed (Unicode category P only, so Hindi and Tamil
-# vowel signs survive), spaces collapsed.
+# Matching: NFKC, lower case, apostrophes deleted, other punctuation turned into spaces (Unicode
+# category P only, so Hindi and Tamil vowel signs survive), spaces collapsed.
 #   whole message  : yes, no, opt_out_exact
 #   inside message : everything else, on word boundaries
 # yes and no are used only while a confirmation is pending.
@@ -48,6 +48,18 @@ wants_human:
   hi: ["किसी व्यक्ति से बात", "इंसान से बात", "मुझे कॉल करें", "कस्टमर केयर"]
   hinglish: ["kisi insaan se baat", "agent se baat", "mujhe call karo", "customer care"]
   ta: ["மனிதரிடம் பேச", "என்னை அழைக்கவும்", "call pannunga", "customer care"]
+
+abuse:
+  en: ["idiot", "idiots", "useless", "stupid", "worst company", "go to hell", "wasting my time"]
+  hi: ["बेकार", "बेवकूफ", "बकवास", "पागल", "परेशान मत करो"]
+  hinglish: ["bekaar", "bekar", "bakwas", "pagal", "bewakoof log", "dimaag mat khao"]
+  ta: ["பயனற்றவர்கள்", "முட்டாள்", "தொல்லை", "loosu", "waste fellows"]
+
+question_words:
+  en: ["what", "which", "why", "when", "who", "where", "how"]
+  hi: ["क्या", "कौन", "कौनसा", "क्यों", "कब", "कहाँ", "कैसे", "कितना"]
+  hinglish: ["kya", "kaun", "kaunsa", "konsa", "kyun", "kyon", "kab", "kahan", "kaise", "kitna"]
+  ta: ["என்ன", "எது", "ஏன்", "எப்போது", "யார்", "எங்கே", "எவ்வளவு", "enna", "yen", "eppo", "evlo"]
 
 days:
   today:

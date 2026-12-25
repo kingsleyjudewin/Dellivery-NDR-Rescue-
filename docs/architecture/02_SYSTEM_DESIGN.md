@@ -50,7 +50,7 @@ Shipment status and case stage never share a field. A shipment can be "out for d
 `handle_message(case_id, text, client_id)`:
 1. Follow `case_id` to the newest linked case. A `client_id` already seen in the chain returns the earlier replies.
 2. Save the message.
-3. `privacy.prepare` returns a local result or masked text. If the result is `opt_out`, run the opt-out transaction (06), try the outbox row once, and return. No lease is needed.
+3. `privacy.prepare` returns a local result or masked text. If the result is `opt_out`, run the opt-out transaction (06), run the outbox row through `writer.run` until settled or out of time, and return the confirmation either way. No lease is needed.
 4. Take the processing lease (90 seconds). If another message holds it, wait up to the time budget.
 5. If a human owns the case or the customer is opted out, record and return no messages.
 6. If there is masked text, call `understand` and validate the result.

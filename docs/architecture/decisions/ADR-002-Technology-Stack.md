@@ -14,7 +14,7 @@
 | Vercel frontend | Medium | | | Rejected: second deploy and CORS |
 | Supabase | Medium | | | Rejected: only its Postgres would be used |
 
-**Decision.** FastAPI, Pydantic, httpx, psycopg 3; React, TypeScript, Tailwind, TanStack Query; pytest.
+**Decision.** FastAPI served by uvicorn, Pydantic, httpx, psycopg 3; React, TypeScript, Tailwind, TanStack Query; pytest.
 **Advantages.** Few concepts and one deployment.
 **Disadvantages.** Hand-written SQL; two languages in the repo.
 **Consequences.** SQL lives only in `cases/store.py`, `tms/writer.py`, `worker.py` and `metrics.py`.

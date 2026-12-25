@@ -100,7 +100,7 @@ Opt-out does not wait for the processing lease, the LLM or the TMS. One transact
 4. Save the confirmation message. It is the only message allowed after the opt-out row exists.
 5. Insert the `opt_out` row in `tms_writes`. This is the outbox.
 
-After the commit, the request makes one attempt to send that row, so the TMS is normally updated before the reply returns. If it fails, the worker retries it, then the desk sees it. No result of that sync removes the `opt_outs` row or reopens the case.
+After the commit, the request sends that row like any other write: the same idempotency key, retried until the request's time budget ends. Only then does the worker take over, and after that the desk. The single confirmation is returned whether or not the TMS accepted it. No result of the sync removes the `opt_outs` row or reopens the case.
 
 A repeated STOP gets no second reply. STOP on a closed case inserts the opt-out and the outbox row and leaves the case as it was. A write already confirmed before the STOP still settles, and its result is recorded without a message.
 
