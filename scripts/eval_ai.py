@@ -58,7 +58,8 @@ class Cached:
         self.failures = 0
         self.pace = Limiter(limit=PER_MINUTE)
 
-    async def __call__(self, *, masked, reason_code, last_question, case_id):
+    async def __call__(self, *, masked, reason_code, last_question, case_id, deadline=None):
+        """The deadline is ignored: waiting for the pace must not use up a request's time budget."""
         key = (masked, reason_code, last_question)
         async with self.locks[key]:
             if key not in self.done:
