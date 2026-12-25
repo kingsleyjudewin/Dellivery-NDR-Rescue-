@@ -69,7 +69,8 @@ def test_check_schema_passes_on_an_empty_database(empty_database):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_chat_link_tokens_are_not_logged():
+def test_chat_link_tokens_are_not_logged(monkeypatch):
+    monkeypatch.setattr(logs, "_secrets", set())  # other tests register one-letter fake keys
     for path in ("/c/6162.deadbeef", "/api/chat/6162.deadbeef"):
         line = logs.redact(f'127.0.0.1 - "GET {path} HTTP/1.1" 200')
         assert "deadbeef" not in line and "[token]" in line and line.endswith('HTTP/1.1" 200')

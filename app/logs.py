@@ -16,9 +16,9 @@ def hide(secret: str) -> None:
 
 
 def redact(text: str) -> str:
+    text = CHAT_LINK.sub(r"\1[token]", text)  # first: a secret replaced inside the path would hide it
     for secret in _secrets:
         text = text.replace(secret, "[key]")
-    text = CHAT_LINK.sub(r"\1[token]", text)
     return DIGITS.sub("[number]", LONG_NUMBER.sub("[number]", text))
 
 
