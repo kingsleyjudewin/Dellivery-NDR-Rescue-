@@ -13,3 +13,8 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.
+
+## Observed, not fixed
+
+- 25 Dec 2026, model latency: with `gemini-3.1-flash-lite`, about 1 to 3 s typical, but 5 of 9 calls passed the 6 s limit in one run, and single calls took up to 19 s or answered 503. The cause is at the provider; the fallback is one retry, then a question to the customer.
+

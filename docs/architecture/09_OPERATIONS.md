@@ -45,7 +45,7 @@ JSON logs carry `request_id`, `case_id` and `write_id`. The console shows a smal
 | Failure | Detected by | Response | Recovery |
 |---|---|---|---|
 | Database down | Pool error | 503; nothing is sent to the TMS | Host restarts it; the client retries |
-| LLM down or timed out | Exception | Retry once, then apologise and send to desk | Automatic |
+| LLM down or timed out | Exception | Retry once, then treat as unclear; two in a row go to the desk | Automatic |
 | Invalid LLM output | Pydantic | Retry once, then treat as unclear | Automatic |
 | Opt-out sync fails | Write status | Customer stays suppressed; retry | Worker, then desk |
 | TMS key refused | 401 | Stop writes for the tenant, alert | New key |

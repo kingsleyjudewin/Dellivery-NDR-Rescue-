@@ -43,7 +43,7 @@ A second `unclear` in a row sends the case to the desk (06).
 
 **Phone numbers** are 10 digits starting 6 to 9, with or without `+91`, `91` or `0`, and with any spaces, hyphens, dots or brackets between the digits. Any other run of 7 or more digits with such separators is masked too. The same function filters the logs.
 
-The LLM receives the masked message, the reason code, the stage, the last question type and the brand. It never receives a name, phone, address, pincode, AWB or key.
+The LLM receives the masked message, the reason code and the last question type. It never receives a name, phone, address, pincode, AWB or key.
 
 ### Limits of redaction
 This lowers the risk of leakage. It does not remove it, and no document or demo may claim that it does.
@@ -132,6 +132,6 @@ Customer questions are answered from facts read from the TMS only:
 The courier's free-text remark is never shown.
 
 ## Provider
-`understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. If the provider is down, opt-out, plain yes or no, and address flows still work; other messages get one apology and go to the desk.
+`understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. A provider failure is treated like invalid output: one retry, then `unclear`, so the customer is asked again and the desk gets the case after two in a row. Opt-out, plain yes or no and address flows work without the provider.
 
 **First choice: Gemini 3.1 Flash-Lite, paid tier.** The free tier may use content to improve Google's products, so it is ruled out. Move to Gemini 3.8 Flash only if the test set shows a real gain.
