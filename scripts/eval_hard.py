@@ -81,7 +81,11 @@ def check(row: dict, got: dict) -> list[str]:
     return problems
 
 
-async def play_all(rows):
+GROQ_PER_MINUTE = 6  # about 1,100 tokens a call, 8,000 a minute
+
+
+async def play_all(rows, groq=False):
+    """groq: the backup model answers every message, paced for its free limit of tokens a minute."""
     admin_url, name = env_value("DATABASE_URL"), f"hard_{uuid.uuid4().hex[:8]}"
     with psycopg.connect(admin_url, autocommit=True) as admin:
         admin.execute(f"CREATE DATABASE {name}")
@@ -97,11 +101,16 @@ async def play_all(rows):
             async def tms_for(_tenant):
                 return client
 
-            model = llm.DEFAULT_MODEL
-            understand = eval_ai.Cached(partial(llm.understand, pool, partial(llm.call_model, http, env_value("LLM_API_KEY"), model), model))
+            model = llm.GROQ_MODEL if groq else llm.DEFAULT_MODEL
+            call = partial(llm.call_groq if groq else llm.call_model, http,
+                           env_value("GROQ_API_KEY" if groq else "LLM_API_KEY"), model)
+            understand = eval_ai.Cached(partial(llm.understand, pool, call, model))
             second = None
-            if key := env_value("GROQ_API_KEY"):
-                second = partial(llm.understand, pool, partial(llm.call_groq, http, key, llm.GROQ_MODEL), llm.GROQ_MODEL, timeouts=(8.0,))
+            if groq:
+                understand.pace = Limiter(limit=GROQ_PER_MINUTE)
+            elif key := env_value("GROQ_API_KEY"):
+                second = partial(llm.understand, pool, partial(llm.call_groq, http, key, llm.GROQ_MODEL), llm.GROQ_MODEL,
+                                 timeouts=(8.0,))
             service = Service(pool, Crypto(Fernet.generate_key().decode(), "eval"), Writer(pool), tms_for, understand,
                               lambda: eval_ai.NOW, "the help desk", second=second)
             gate = asyncio.Semaphore(4)
@@ -152,13 +161,19 @@ def report(title: str, results, calls, paths) -> str:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--first", action="store_true", help="the first, unseen run")
+    parser.add_argument("--groq", action="store_true", help="the backup model, scored on its own")
     args = parser.parse_args()
     out = ROOT / ("docs/EVAL_HARD_FIRST.md" if args.first else "docs/EVAL_HARD.md")
+    if args.groq:
+        out = ROOT / "docs/EVAL_HARD_GROQ.md"
     if args.first and out.exists():
         raise SystemExit("The first score already exists. It is not run again.")
     rows = [json.loads(line) for line in HARD.read_text().splitlines() if line.strip()]
-    results, calls, paths = asyncio.run(play_all(rows))
-    text = report("Hard test: first score" if args.first else "Hard test: after fixes (no longer unseen)", results, calls, paths)
+    results, calls, paths = asyncio.run(play_all(rows, args.groq))
+    title = "Hard test: first score" if args.first else "Hard test: after fixes (no longer unseen)"
+    if args.groq:
+        title = f"Hard test on the backup model ({llm.GROQ_MODEL}), after fixes. Not comparable with the Gemini scores"
+    text = report(title, results, calls, paths)
     out.write_text(text)
     print(text)
 
