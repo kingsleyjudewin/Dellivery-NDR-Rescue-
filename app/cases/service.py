@@ -1,0 +1,261 @@
+"""The order of steps for a conversation (02). No business rules and no SQL here.
+
+The evaluation endpoints, the chat page and the tests all come through start_case and handle_message.
+"""
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass, replace
+from datetime import date, datetime
+
+from psycopg import errors
+
+from app.agent import privacy, replies
+from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address
+from app.cases import store
+from app.crypto import Crypto
+from app.tms import verify
+from app.tms.client import TmsClient, TmsError
+from app.tms.writer import Writer
+
+log = logging.getLogger("app.cases")
+
+CITY_LANGUAGE = {"chennai": "ta", "coimbatore": "ta", "bengaluru": "en", "hyderabad": "en", "pune": "en",
+                 "delhi": "hi", "jaipur": "hi", "lucknow": "hi", "mumbai": "hi", "patna": "hi"}  # 01
+ADDRESS_QUESTIONS = {"ask_address": "address", "ask_line1": "line1", "ask_landmark": "landmark",
+                     "ask_pincode": "pincode", "pincode_not_served": "pincode"}
+CONFIRMING = {"reattempt": "slot", "address": "address", "prepaid": "prepaid", "rto": "rto"}
+DONE = {"reattempt": "done_reattempt", "address": "done_address", "prepaid": "done_prepaid", "rto": "done_return"}
+CORRECTABLE = {"address": ("NOT_SERVICEABLE", "BAD_PINCODE"), "reattempt": ("SUNDAY", "BAD_DATE", "BAD_SLOT")}
+
+
+class NotFound(Exception):
+    pass
+
+
+@dataclass
+class Service:
+    pool: object
+    crypto: Crypto
+    writer: Writer
+    tms_for: Callable[[str], Awaitable[TmsClient]]  # tenant id -> client with that tenant's key
+    understand: Callable[..., Awaitable[Understanding]]
+    now: Callable[[], datetime]  # timezone-aware
+    desk_contact: str
+
+    # ---- starting ----
+
+    async def start_case(self, tenant_id: str, awb: str, deadline: float) -> tuple[str, list[str]]:
+        tms = await self.tms_for(tenant_id)
+        ndr = await tms.get_ndr(awb, deadline)
+        if ndr is None:
+            raise NotFound()
+        customer = ndr.get("customer") or {}
+        pii = {"name": customer.get("name"), "phone": customer.get("phone"),
+               "line1": (ndr.get("address") or {}).get("line1")}
+        language = customer.get("preferred_language")
+        if language not in replies.LANGUAGES:
+            language = CITY_LANGUAGE.get(str((ndr.get("address") or {}).get("city", "")).lower(), "en")
+        known = ndr["reason_code"] in KNOWN_REASONS
+        question = FIRST_QUESTION.get(ndr["reason_code"], "ask_day_slot")
+        opening = [("opening", replies.render("opening", language, {"brand": ndr.get("brand", "")})),
+                   (question, replies.render(question, language))]
+        case_id, messages = await store.start(
+            self.pool, tenant_id, ndr, phone_hash=self.crypto.phone_hash(customer.get("phone") or ""),
+            pii_enc=self.crypto.encrypt(pii), language=language, opening=opening,
+            handoff=None if known else "unknown_reason")
+        return str(case_id), messages
+
+    # ---- one customer message ----
+
+    async def handle_message(self, case_id: str, text: str, deadline: float, client_id: str | None = None) -> list[str]:
+        case = await store.newest(self.pool, case_id)
+        if case is None:
+            raise NotFound()
+        message_id = await store.save_customer_message(self.pool, case, text, client_id)
+        quick = privacy.prepare(text, privacy.Case(case["reason_code"])).understanding
+        if quick and quick.intent == "opt_out":
+            return await self._opt_out(case, message_id, deadline)  # no lease: STOP never waits
+        first = await store.first_in_chain(self.pool, case["id"])
+        token = await store.lease(self.pool, first, deadline)
+        if token is None:
+            log.warning("case=%s still busy at the deadline", case["id"])
+            return []
+        try:
+            earlier = await store.answered(self.pool, message_id)
+            if earlier is not None:  # the same message sent twice
+                return earlier
+            case = await store.newest(self.pool, case["id"])  # it may have changed while we waited
+            return await self._process(case, message_id, text, deadline)
+        finally:
+            await store.release(self.pool, first, token)
+
+    async def _process(self, case, message_id, text, deadline) -> list[str]:
+        if await store.is_opted_out(self.pool, case) or (case["owner"] == "human" and case["stage"] != "closed"):
+            return []  # recorded; the agent stays silent
+        prepared = await self._prepare(case, text)
+        understanding = prepared.understanding or await self.understand(
+            masked=prepared.masked, reason_code=case["reason_code"],
+            last_question=await store.last_question(self.pool, case["id"]), case_id=case["id"])
+        await store.save_understanding(self.pool, case["id"], message_id, understanding.model_dump())
+        if understanding.language != "unknown" and understanding.language != case["language"]:
+            await store.set_language(self.pool, case["id"], understanding.language)
+            case["language"] = understanding.language
+        if understanding.intent == "opt_out":
+            return await self._opt_out(case, message_id, deadline)
+        case, decision, tms_failed = await self._decide(case, understanding, prepared.address, deadline)
+        return await self._carry_out(case, message_id, decision, tms_failed, deadline)
+
+    async def _prepare(self, case, text) -> privacy.Prepared:
+        pii = self.crypto.decrypt(case["pii_enc"]) if case["pii_enc"] else {}
+        asked = ADDRESS_QUESTIONS.get(await store.last_question(self.pool, case["id"]))
+        pending = CONFIRMING.get(case["draft"].get("action")) if case["stage"] == "awaiting_confirmation" else None
+        return privacy.prepare(text, privacy.Case(
+            case["reason_code"], pending=pending, asked=asked, draft_action=case["draft"].get("action"),
+            address_confirmed=await store.address_confirmed(self.pool, case), closed=case["stage"] == "closed",
+            customer_name=pii.get("name"), line1=pii.get("line1")))
+
+    async def _context(self, case) -> DecisionContext:
+        saved = case["draft"]
+        draft = Draft(**{name: saved.get(name) for name in ("action", "slot", "line1", "landmark", "pincode")},
+                      date=date.fromisoformat(saved["date"]) if saved.get("date") else None)
+        closed = case["stage"] == "closed"
+        return DecisionContext(
+            now=self.now(), stage=case["stage"], reason_code=case["reason_code"], owner=case["owner"],
+            outcome=case["outcome"], draft=draft,
+            pending=CONFIRMING.get(draft.action) if case["stage"] == "awaiting_confirmation" else None,
+            address_check=saved.get("address_check", "unchecked"), unclear_count=case["unclear_count"],
+            pincode_refusals=saved.get("pincode_refusals", 0),
+            outside_window_requests=saved.get("outside_window_requests", 0),
+            outcome_repeated=closed and await store.outcome_repeated(self.pool, case))
+
+    async def _decide(self, case, understanding, address, deadline) -> tuple[dict, Decision, bool]:
+        """Call the rules, fetching what they ask for. Returns the case decided on (it may be a new, linked one)."""
+        context = await self._context(case)
+        if address and understanding.intent == "fix_address" and context.stage != "closed":
+            context = patch_address(context, address)
+        while True:
+            decision = decide(understanding, context)
+            kind = decision.action.kind if decision.action else None
+            try:
+                if kind == "check_pincode":
+                    tms = await self.tms_for(case["tenant_id"])
+                    served = await tms.get_pincode(decision.draft.pincode, deadline)
+                    context = replace(context, draft=decision.draft, address_check="served" if served else "not_served")
+                    await store.note(self.pool, case["id"], "information_checked", {"pincode_served": served})
+                elif kind == "check_shipment":
+                    tms = await self.tms_for(case["tenant_id"])
+                    shipment = await tms.get_shipment(case["awb"], deadline)
+                    allowed = shipment is not None and verify.allows_change(shipment)
+                    context = replace(context, shipment_check="allows_change" if allowed else "blocks_change")
+                    await store.note(self.pool, case["id"], "information_checked", {"allows_change": allowed})
+                elif kind == "new_case":
+                    case = await store.open_linked(self.pool, case)
+                    context = await self._context(case)
+                    if address and understanding.intent == "fix_address":
+                        context = patch_address(context, address)
+                else:
+                    case["address_check"] = context.address_check
+                    return case, decision, False
+            except TmsError:
+                return case, decision, True
+
+    async def _carry_out(self, case, message_id, decision, tms_failed, deadline) -> list[str]:
+        action = decision.action
+        saved = _saved_draft(decision, case.get("address_check", "unchecked"))
+        if tms_failed:  # we could not check what the customer asked for, so a person takes it
+            decision = replace(decision, replies=(Reply("to_desk"),), owner="human")
+            action = None
+            handoff = "tms_unavailable"
+        else:
+            handoff = action.reason if action and action.kind == "hand_off" else None
+        if case["stage"] == "closed" and handoff:
+            messages = self._render(case, decision.replies)
+            await store.linked_to_desk(self.pool, case, message_id, messages, handoff)
+            return [body for _, body in messages]
+        if action and action.kind == "write":
+            return await self._write(case, message_id, decision, saved, deadline)
+        messages = self._render(case, decision.replies)
+        sent = await store.send_guarded(
+            self.pool, case, message_id, messages, stage=decision.stage, outcome=decision.outcome, draft=saved,
+            unclear_count=decision.unclear_count, handoff=handoff)
+        return [body for _, body in messages] if sent else []
+
+    async def _write(self, case, message_id, decision, saved, deadline) -> list[str]:
+        draft = decision.draft
+        action = draft.action
+        try:
+            begun = await store.begin_write(self.pool, case, action=action, body=_body(case, draft), draft=saved)
+        except errors.UniqueViolation:  # an earlier booking is still unsettled
+            return await self._finish(case, message_id, [Reply("write_unknown")], saved,
+                                      stage=case["stage"], handoff="booking_unsettled")
+        if begun is None:
+            return []
+        write_id, case["version"] = begun
+        case["stage"] = "executing"
+        result = await self.writer.run(await self.tms_for(case["tenant_id"]), write_id, deadline)
+        if result.status in ("acknowledged", "verified"):
+            done = Reply(DONE[action], {"date": draft.date, "slot": draft.slot} if action == "reattempt" else {})
+            return await self._finish(case, message_id, [done], saved, stage="closed", outcome=action)
+        if result.status in ("pending", "unknown"):
+            return await self._finish(case, message_id, [Reply("write_unknown")], saved, stage="executing")
+        if result.status == "rejected" and result.error in CORRECTABLE.get(action, ()):
+            if action == "address":
+                reply = Reply("pincode_not_served", {"pincode": draft.pincode})
+                saved = saved | {"pincode": None, "address_check": "unchecked"}
+            else:
+                reply = Reply("ask_day_slot")
+            return await self._finish(case, message_id, [reply], saved, stage="awaiting_customer")
+        reason = "write_rejected" if result.status == "rejected" else "write_review"
+        return await self._finish(case, message_id, [Reply("to_desk")], saved, stage="executing", handoff=reason)
+
+    async def _finish(self, case, message_id, wanted, draft, *, stage, outcome=None, handoff=None) -> list[str]:
+        messages = self._render(case, wanted)
+        sent = await store.send_guarded(self.pool, case, message_id, messages, stage=stage, outcome=outcome,
+                                        draft=draft, handoff=handoff)
+        return [body for _, body in messages] if sent else []
+
+    async def _opt_out(self, case, message_id, deadline) -> list[str]:
+        confirmation = replies.render("done_opt_out", case["language"])
+        write_id = await store.opt_out(self.pool, case, message_id, confirmation)
+        if write_id is None:  # already opted out: no second reply
+            return []
+        try:  # suppression is committed; the customer is answered whatever the TMS does
+            await self.writer.run(await self.tms_for(case["tenant_id"]), write_id, deadline)
+        except TmsError:
+            log.warning("case=%s opt-out not yet synced", case["id"])
+        return [confirmation]
+
+    def _render(self, case, wanted) -> list[tuple[str, str]]:
+        amount = case["cod_amount"]
+        known = {"brand": case["brand"], "item": case["item_name"], "desk_contact": self.desk_contact,
+                 "amount": "" if amount is None else f"{amount:.2f}".removesuffix(".00")}
+        out = []
+        for reply in wanted:
+            values = known | reply.params
+            params = {name: values[name] for name in replies.PLACEHOLDERS[reply.template]}
+            out.append((reply.template, replies.render(reply.template, case["language"], params)))
+        return out
+
+
+def _saved_draft(decision: Decision, address_check: str) -> dict:
+    """The draft as stored, with the counters the rules need next time."""
+    draft = asdict(decision.draft)
+    draft["date"] = draft["date"].isoformat() if draft["date"] else None
+    return draft | {"address_check": address_check, "pincode_refusals": decision.pincode_refusals,
+                    "outside_window_requests": decision.outside_window_requests}
+
+
+def _body(case: dict, draft: Draft) -> dict:
+    """The exact TMS request for each action."""
+    if draft.action == "reattempt":
+        return {"date": draft.date.isoformat(), "slot": draft.slot}
+    if draft.action == "address":
+        return {"line1": draft.line1, "landmark": draft.landmark, "city": case["city"], "pincode": draft.pincode}
+    if draft.action == "prepaid":
+        return {"mode": "prepaid"}
+    return {"reason": "customer request"}
+
+
+def deadline_in(seconds: float) -> float:
+    return time.monotonic() + seconds

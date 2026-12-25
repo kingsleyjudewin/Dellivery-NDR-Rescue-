@@ -85,6 +85,7 @@ CREATE TABLE messages (
   template    text,                                 -- which approved wording produced it
   understanding jsonb,                              -- validated LLM or local result, customer messages only
   client_id   text,                                 -- optional id from the chat page; blocks double submits
+  reply_to    bigint REFERENCES messages(id) ON DELETE CASCADE,  -- the customer message an agent reply answers
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX messages_by_case ON messages (case_id, id);
