@@ -131,11 +131,23 @@ def _day_and_slot(text: str) -> tuple[str, str]:
 
 
 def _local(text: str, intent: str, day: str = "none", slot: str = "none", address: AddressParts | None = None) -> Prepared:
-    # "unknown" keeps the conversation's language. Only the script is certain enough to change it.
-    language = "hi" if re.search(r"[\u0900-\u097f]", text) else "ta" if re.search(r"[\u0b80-\u0bff]", text) else "unknown"
+    language = _local_language(text)
     result = Understanding(intent=intent, day=day, day_of_month=None, slot=slot, question="none",
                            language=language, abusive=False)
     return Prepared(understanding=result, address=address)
+
+
+def _local_language(text: str) -> str:
+    """"unknown" keeps the conversation's language: a bare number or "STOP" says nothing about it."""
+    if re.search(r"[\u0900-\u097f]", text):
+        return "hi"
+    if re.search(r"[\u0b80-\u0bff]", text):
+        return "ta"
+    for language in ("hinglish", "ta"):  # one such word is enough
+        if has_phrase(text, phrases(f"language_words.{language}")):
+            return language
+    english = sum(has_phrase(text, [word]) for word in phrases("language_words.en"))
+    return "en" if english >= 2 else "unknown"  # "yes" alone is used in every language
 
 
 def mask(text: str, case: Case) -> str:

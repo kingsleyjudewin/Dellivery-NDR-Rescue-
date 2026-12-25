@@ -13,6 +13,13 @@
   hinglish: ["haan", "han", "ha", "haan sahi hai", "sahi hai", "haan ji", "ji haan", "theek hai", "thik hai"]
   ta: ["ஆம்", "ஆமாம்", "ஆம் சரி", "சரி", "aama", "aamaam", "aama seri", "seri"]
 
+# Common words that show which language a locally handled message is in (05, "Language").
+language_words:
+  en: ["the", "is", "it", "my", "yes", "correct", "wrong", "missing", "full", "please", "sorry"]
+  hi: ["है", "था", "नहीं", "पास", "मेरा"]
+  hinglish: ["hai", "tha", "nahi", "paas", "mera", "haan", "sahi", "galat", "karo"]
+  ta: ["venum", "illai", "veedu", "aama", "pakkathula"]
+
 "no":
   en: ["no", "not correct", "no that is wrong", "wrong", "nope"]
   hi: ["नहीं", "नही", "जी नहीं", "गलत है", "नहीं गलत है"]

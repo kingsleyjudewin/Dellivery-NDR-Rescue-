@@ -76,3 +76,14 @@ def test_gold_messages_leak_nothing():
             assert not leaks(masked), row["conversation_id"]
             assert row["gold"].get("line1", "no address") not in masked, row["conversation_id"]
     assert sent > 100  # the test would prove nothing if every message stayed local
+
+
+@pytest.mark.parametrize("text, language", [
+    ("My house is Flat 9, Hill Road, 400021", "en"), ("Ghar Flat 9, Hill Road ke paas hai, 400021", "hinglish"),
+    ("Flat 9, Hill Road, 400021", "unknown"), ("yes", "unknown"), ("STOP", "unknown"),
+    ("veedu 9, Hill Road, 600020", "ta"), ("मकान 9, गांधी नगर, 110016", "hi"),
+])
+def test_the_language_of_a_locally_handled_message(text, language):
+    case = Case("ADDRESS_ISSUE", pending="address" if text == "yes" else None)
+    assert prepare(text, case).understanding.language == language
+

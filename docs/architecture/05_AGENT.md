@@ -115,7 +115,7 @@ Six examples follow in the real prompt: one per language, "stop bhejna band karo
 1. Start with `preferred_language`; if empty, use the city map in 01.
 2. After each message, switch if the LLM returns a known language.
 3. Hindi script gets Hindi script. Roman Hindi gets Hinglish. Tamil in either script gets Tamil script.
-4. Local results keep the current language, except that a message with Devanagari or Tamil letters sets it.
+4. Local results (addresses, yes, no) read the language from the text: Devanagari or Tamil letters; else one Roman Hindi or Tamil word from `language_words`; else two English ones. Otherwise the current language stays.
 
 ## Replies
 `replies.py` loads `replies.yaml`, which holds each template in four languages. Parameters are typed: brand, date, slot, item, amount, line1, landmark, pincode, desk_contact. Weekday, month and slot display names are templates too, so a date is written in full in the customer's language. A test checks that every template exists in all four languages and that none contains an offer.
