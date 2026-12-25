@@ -484,7 +484,8 @@ ROW = """SELECT c.id, c.awb, n.brand, n.reason_code AS reason, c.language, c.sta
     c.handoff_reason, c.outcome, n.attempt_no, c.created_at, c.tenant_id, c.previous_case_id,
     greatest(c.created_at, c.contacted_at, c.last_customer_at, c.closed_at) AS last_activity,
     (SELECT status FROM tms_writes w WHERE w.case_id=c.id ORDER BY w.created_at DESC LIMIT 1) AS write_status,
-    coalesce(n.attempt_no, 0) AS attempt_order
+    coalesce(n.attempt_no, 0) AS attempt_order,
+    EXISTS (SELECT 1 FROM events e WHERE e.case_id=c.id AND e.type='test_data') AS test_data
   FROM cases c JOIN ndrs n USING (tenant_id, ndr_id)"""
 LATEST = " AND NOT EXISTS (SELECT 1 FROM cases child WHERE child.previous_case_id = c.id)"
 VIEWS = {

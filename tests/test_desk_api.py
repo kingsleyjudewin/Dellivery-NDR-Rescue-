@@ -218,3 +218,19 @@ def test_metrics_match_a_hand_count_of_20_cases(world):
     assert got["cost_per_rescue_inr"] > 0 and got["median_minutes_to_resolve"] is not None
     assert world.client.get("/api/desk/metrics", params={"brand": "Nobody"}).json()["ndrs"] == 0
     assert world.client.get("/api/desk/metrics", params={"to": "2000-01-01"}).json()["ndrs"] == 0
+
+
+def test_the_webhook_is_only_a_hint(empty_database, monkeypatch):
+    with desk_world(empty_database, monkeypatch, HOOK_SECRET="hook-secret-value") as w:
+        awb = w.add()
+        assert w.client.post("/api/hooks/ndr/wrong", json={"awb": awb}).status_code == 404
+        forged = {"awb": awb, "reason_code": "CUSTOMER_REFUSED", "customer": {"phone": "9999999999"}}
+        for _ in range(2):  # repeated events store one row
+            check(w.client.post("/api/hooks/ndr/hook-secret-value", json=forged), "/api/hooks/ndr/{secret}", "post")
+        assert w.rows("SELECT awb, reason_code FROM ndrs") == [(awb, "CUSTOMER_NOT_REACHABLE")]  # from the TMS
+        check(w.client.post("/api/hooks/ndr/hook-secret-value", json={"awb": "NOPE"}), "/api/hooks/ndr/{secret}", "post")
+        assert w.rows("SELECT count(*) FROM cases") == [(0,)]
+
+
+def test_the_webhook_is_off_without_a_secret(world):
+    assert world.client.post("/api/hooks/ndr/x", json={"awb": "AWB001"}).status_code == 404

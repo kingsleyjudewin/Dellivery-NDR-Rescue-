@@ -44,7 +44,7 @@ export function Results() {
     ["Rescues booked", String(m.rescues_booked)], ["Return requested", String(m.returns)], ["Opted out", String(m.opted_out)],
     ["Waiting for the desk", String(m.desk_queue)], ["Writes unanswered", String(m.unknown_writes)],
     ["Median time to resolve", m.median_minutes_to_resolve === null ? "No closed case yet" : `${m.median_minutes_to_resolve} min`],
-    ["Cost per rescue", m.cost_per_rescue_inr === null ? "No rescue yet" : `₹${m.cost_per_rescue_inr}`],
+    ["Cost per rescue (estimate)", m.cost_per_rescue_inr === null ? "No rescue yet" : `₹${m.cost_per_rescue_inr}`],
   ] : [];
   return (
     <Page>

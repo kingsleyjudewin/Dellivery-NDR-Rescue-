@@ -45,6 +45,7 @@ class Service:
     now: Callable[[], datetime]  # timezone-aware
     desk_contact: str
     background: Callable[[str], Awaitable[TmsClient]] | None = None  # like tms_for, for the worker
+    second: Callable[..., Awaitable[Understanding]] | None = None  # another provider's model, if a key is set
 
     # ---- starting ----
 
@@ -130,12 +131,15 @@ class Service:
         return await self._carry_out(case, message_id, decision, tms_failed, deadline)
 
     async def _ask_model(self, case, masked, deadline) -> tuple[Understanding, str]:
-        """The LLM, and only if it fails, the word-matching backup."""
-        understanding = await self.understand(
-            masked=masked, reason_code=case["reason_code"], case_id=case["id"],
-            last_question=await store.last_question(self.pool, case["id"]), deadline=deadline - AFTER_MODEL_SECONDS)
-        if understanding is not UNCLEAR:
-            return understanding, "llm"
+        """The model, then the second model if there is one, and only then the word-matching backup."""
+        question = await store.last_question(self.pool, case["id"])
+        for ask, path in ((self.understand, "llm"), (self.second, "groq")):
+            if ask is None:
+                continue
+            understanding = await ask(masked=masked, reason_code=case["reason_code"], case_id=case["id"],
+                                      last_question=question, deadline=deadline - AFTER_MODEL_SECONDS)
+            if understanding is not UNCLEAR:
+                return understanding, path
         return backup.recognise(masked, case["stage"] == "awaiting_confirmation"), "backup"
 
     async def _prepare(self, case, text) -> privacy.Prepared:

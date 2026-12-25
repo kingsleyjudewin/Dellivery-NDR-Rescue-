@@ -12,6 +12,9 @@ export function Status({ value: [text, tone] }: { value: [string, Tone] }) {
   return <span className={`inline-block rounded border px-1.5 py-0.5 text-xs font-medium ${TONES[tone]}`}>{text}</span>;
 }
 
+/** Set by the demo seed script, so test cases are never read as real ones. */
+export const TestData = () => <span className="rounded border border-neutral-400 px-1 text-xs font-medium text-neutral-600">Test data</span>;
+
 export function Page({ children }: { children: ReactNode }) {
   return (
     <>

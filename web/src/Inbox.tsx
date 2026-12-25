@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, query, type Metrics, type Row } from "./api";
 import { LANGUAGES, REASONS, since, status, words } from "./labels";
 import { go, Link, useLocation } from "./router";
-import { Notice, Page, Status } from "./ui";
+import { Notice, Page, Status, TestData } from "./ui";
 
 const TABS = [["needs_you", "Needs you"], ["waiting", "Waiting"], ["rescued", "Rescued"], ["closed", "Closed"]];
 const EMPTY: Record<string, string> = {
@@ -36,7 +36,7 @@ export function Inbox() {
     ["Needs you", m ? String(m.needs_you) : "–", "/desk?view=needs_you"],
     ["Contacted", m ? String(m.contacted) : "–", "/desk?view=waiting"],
     ["Rescues booked", m ? String(m.rescues_booked) : "–", "/desk?view=rescued"],
-    ["Cost per rescue", m?.cost_per_rescue_inr != null ? `₹${m.cost_per_rescue_inr}` : "–", "/desk/results"],
+    ["Cost per rescue (estimate)", m?.cost_per_rescue_inr != null ? `₹${m.cost_per_rescue_inr}` : "–", "/desk/results"],
   ];
 
   return (
@@ -90,7 +90,7 @@ export function Inbox() {
             {rows.map((row) => (
               <tr key={row.id} onClick={() => go(`/desk/cases/${row.id}`)}
                 className="cursor-pointer border-b border-neutral-100 last:border-0 hover:bg-blue-50 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:p-3 md:[&>td]:px-3 md:[&>td]:py-2">
-                <td><Link to={`/desk/cases/${row.id}`} className="link font-medium">{row.awb}</Link></td>
+                <td><Link to={`/desk/cases/${row.id}`} className="link font-medium">{row.awb}</Link> {row.test_data && <TestData />}</td>
                 <td>{row.brand}</td>
                 <td>{REASONS[row.reason] ?? words(row.reason)}</td>
                 <td>{LANGUAGES[row.language]}</td>

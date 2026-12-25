@@ -788,6 +788,9 @@ components:
         outcome:
           type: string
           nullable: true
+        test_data:
+          type: boolean
+          description: The case was made by the demo seed script.
         write_status:
           type: string
           nullable: true

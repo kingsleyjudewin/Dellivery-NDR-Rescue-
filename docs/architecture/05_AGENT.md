@@ -135,6 +135,10 @@ The courier's free-text remark is never shown.
 `understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. Opt-out, plain yes or no and address flows work without the provider.
 
 ### When the model fails
+If `GROQ_API_KEY` is set, the same masked prompt and schema go once to `openai/gpt-oss-20b` at Groq, which is
+a second processor of masked text. Its path is recorded as `groq`. Without a key, or if it fails too, the word
+matching below applies.
+
 Only after both tries fail (or return invalid output), `agent/backup.py` matches the masked text against `vocabulary.yaml`: day and slot, pay online, refuse, not ordered, offer, abuse, asking for a person, and yes or no while a confirmation is pending. It returns `unclear` if two meanings fit, if the message holds a question word (except about paying online), or if a negation is in the same clause as the day or payment. Its result goes through the same rules, so no write happens without the customer's yes. `messages.understanding.path` records `rules`, `llm` or `backup`. Its accuracy is measured separately (`eval_ai.py --backup-only`). Two `unclear` in a row still reach the desk.
 
 **First choice: Gemini 3.1 Flash-Lite.** For the hackathon the free tier is accepted (decision of 25 December 2026). It may use content to improve Google's products and allows 15 requests a minute, so **move to the paid tier before any real customer data is sent**. Move to Gemini 3.8 Flash only if the test set shows a real gain.

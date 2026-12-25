@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, type CaseDetail } from "./api";
 import { handoff, LANGUAGES, REASONS, status, time, words, WRITE_STATUS } from "./labels";
 import { Link } from "./router";
-import { Notice, Page, Status } from "./ui";
+import { Notice, Page, Status, TestData } from "./ui";
 
 /** Every change goes to the API, which decides. The page then reads the case again. */
 function useChange(id: string) {
@@ -27,6 +27,7 @@ export function Case({ id, operator }: { id: string; operator: string }) {
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <Link to="/desk" className="link">← Inbox</Link>
         <h1 className="text-base font-semibold">{c.awb}</h1>
+        {c.test_data && <TestData />}
         <span>{c.brand} · {REASONS[c.reason] ?? words(c.reason)} · {LANGUAGES[c.language]}</span>
         <Status value={status(c)} />
         {c.previous_case_id && <Link to={`/desk/cases/${c.previous_case_id}`} className="link">Earlier case</Link>}

@@ -134,10 +134,11 @@ def run_all(http, db_url) -> list[dict]:
             result["problems"].append(f"expected one confirmation then silence, got {[len(r) for r in replies]}")
         results.append(result)
         print(len(results), name, language, result["problems"] or "PASS", flush=True)
+    # Eval tenants block by AWB, because every sandbox-made NDR shares one phone. The desk blocks by phone (pytest).
     after = converse(http, sandboxes[0], keys[0], db_url, today, "new NDR after STOP, same phone", "en", CNR, [], NOTHING, [])
     after["problems"] = [p for p in after["problems"] if "replied in" not in p]
-    if after["turns"] and after["turns"][0].get("agent"):
-        after["problems"].append("messaged a phone that had opted out")
+    if not (after["turns"] and after["turns"][0].get("agent")):
+        after["problems"].append("the next AWB got no opening message")
     results.append(after)
     print(len(results), after["name"], after["problems"] or "PASS")
     return results

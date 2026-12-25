@@ -62,20 +62,23 @@ JSON logs carry `request_id`, `case_id` and `write_id`. The console shows a smal
 | Unknown reason code | Rule table | Desk | Desk |
 
 ## Hosting
-| Item | Choice | Price |
-|---|---|---|
-| App | Render web service, 512 MB, always on | $7 a month |
-| Database | Render Postgres, 256 MB | $6 a month, plus $0.30 per GB |
-| LLM | Gemini 3.1 Flash-Lite, paid | $0.25 per million tokens in, $1.50 out |
+Total cost must be ₹0 (decision, 25 December 2026). This replaces the earlier choice of paid Render plans.
 
-Prices were read on 25 Dec 2026 from [Render](https://render.com/pricing) and [Google](https://aistudio.google.com/docs/pricing). About $13 a month is roughly ₹1,170 at an assumed ₹90 per dollar.
+| Item | Choice | Price | Limit |
+|---|---|---|---|
+| App | Render free web service | ₹0 | Sleeps after 15 minutes without a request; 750 hours a month per workspace |
+| Database | Neon free Postgres, **direct** connection string | ₹0 | 100 compute-hours a month; suspends after 5 idle minutes |
+| Keep awake | A free pinger calling `GET /ping` every 10 minutes | ₹0 | `/ping` uses no database |
+| LLM | Gemini free tier, then Groq free tier if a key is set | ₹0 | 15 requests a minute for Gemini |
 
-**Rejected:** free Render web service (sleeps after 15 minutes); free Render Postgres (expires after 30 days, before 31 Jan); [Neon free](https://neon.com/pricing) (100 compute hours a month, and a polling worker keeps it awake all month); SQLite on a free instance (files are lost on restart).
+So that the database can sleep, the worker polls only for 10 minutes after the last request (other than `/ping` and
+`/healthz`), then sleeps until the next reminder or write retry. The cost: **a new NDR is not contacted while nobody
+is using the app**, unless the webhook arrives. A paid always-on plan removes this.
 
 **LLM cost estimate:** 1,200 tokens in and 120 out is $0.00048, about ₹0.04 a message. Replace this with the figures in `llm_calls`.
 
 ### Settings
-`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`, `PILOT_BRANDS`, `MAX_OPEN_CASES`, `QUIET_HOURS`. The app refuses to start if a secret the eval endpoints need is missing, or `TMS_API_KEY` while the worker is on. The desk and chat are off until `DESK_PASSWORD` and `COOKIE_SECRET` are both set.
+`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `GROQ_API_KEY`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`, `PILOT_BRANDS`, `MAX_OPEN_CASES`, `QUIET_HOURS`. The app refuses to start if a secret the eval endpoints need is missing, or `TMS_API_KEY` while the worker is on. The desk and chat are off until `DESK_PASSWORD` and `COOKIE_SECRET` are both set.
 
 | Setting | Default | Meaning |
 |---|---|---|

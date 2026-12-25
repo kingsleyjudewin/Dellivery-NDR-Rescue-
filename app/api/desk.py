@@ -75,7 +75,7 @@ async def login(request: Request, response: Response):
 
 def _row(row: dict) -> dict:
     keys = ("awb", "brand", "reason", "language", "stage", "owner", "operator", "handoff_reason", "outcome",
-            "write_status", "attempt_no")
+            "write_status", "attempt_no", "test_data")
     return {"id": str(row["id"]), **{k: row[k] for k in keys}, "last_activity": row["last_activity"].isoformat()}
 
 
@@ -214,5 +214,5 @@ async def close(case_id: str, request: Request):
 async def metric_summary(request: Request, brand: str | None = None):
     _operator(request)
     state = request.app.state
-    return await metrics.summary(state.pool, state.desk.tenant, state.service.now(),
+    return await metrics.summary(state.pool, state.desk.tenant,
                                  _day(request.query_params.get("from")), _day(request.query_params.get("to")), brand)

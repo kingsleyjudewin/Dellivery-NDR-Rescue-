@@ -16,6 +16,7 @@ from app.agent.dates import IST
 from app.api import chat as chat_api
 from app.api import desk as desk_api
 from app.api import eval as eval_api
+from app.api import hooks as hooks_api
 from app.api.common import Refused, error_response
 from app.cases import store
 from app.cases.desk import Desk
@@ -30,6 +31,7 @@ from app.worker import Worker
 
 REQUESTS_PER_MINUTE = 60  # per caller of the evaluation endpoints
 LOGINS_PER_MINUTE = 10  # slows password guessing
+QUIET_PATHS = ("/ping", "/healthz")  # monitors calling these do not wake the worker
 
 
 def build_service(settings: Settings, pool, tms_http: httpx.AsyncClient, llm_http: httpx.AsyncClient) -> Service:
@@ -48,9 +50,13 @@ def build_service(settings: Settings, pool, tms_http: httpx.AsyncClient, llm_htt
         return TmsClient(tms_http, tenant_id, key, limiter, background=background)
 
     call = partial(understand.call_model, llm_http, settings.llm_api_key, settings.llm_model)
+    second = None
+    if settings.groq_api_key:
+        groq = partial(understand.call_groq, llm_http, settings.groq_api_key, understand.GROQ_MODEL)
+        second = partial(understand.understand, pool, groq, understand.GROQ_MODEL, timeouts=(8.0,))
     return Service(pool, crypto, Writer(pool, settings.tms_keys_dedupe), tms_for,
                    partial(understand.understand, pool, call, settings.llm_model),
-                   lambda: datetime.now(IST), settings.desk_contact, partial(tms_for, background=True))
+                   lambda: datetime.now(IST), settings.desk_contact, partial(tms_for, background=True), second)
 
 
 def key_hash(key: str) -> str:
@@ -65,8 +71,8 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         settings = load_settings()
         logs.setup()
-        for secret in (settings.llm_api_key, settings.encryption_key, settings.pii_pepper, settings.tms_api_key,
-                       settings.desk_password, settings.cookie_secret):
+        for secret in (settings.llm_api_key, settings.groq_api_key, settings.encryption_key, settings.pii_pepper, settings.tms_api_key,
+                       settings.desk_password, settings.cookie_secret, settings.hook_secret):
             if secret:
                 logs.hide(secret)
         store.REMINDER_MINUTES = settings.reminder_minutes
@@ -80,6 +86,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.visitors = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.logins = Limiter(limit=LOGINS_PER_MINUTE)
                 app.state.chatters = Limiter(limit=REQUESTS_PER_MINUTE)
+                app.state.hinters = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.worker, app.state.desk, task = None, None, None
                 if settings.tms_api_key:
                     await store.desk_tenant(pool, key_hash(settings.tms_api_key))
@@ -98,9 +105,16 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
             await pool.close()
 
     app = FastAPI(title="Dellivery Rescue", lifespan=lifespan)
-    for router in (eval_api.router, desk_api.router, chat_api.router):
+    for router in (eval_api.router, desk_api.router, chat_api.router, hooks_api.router):
         app.include_router(router)
     web.serve(app)
+
+    @app.middleware("http")
+    async def note_activity(request: Request, call_next):
+        worker = getattr(request.app.state, "worker", None)
+        if worker and request.url.path not in QUIET_PATHS:
+            worker.touch()
+        return await call_next(request)
 
     @app.exception_handler(Refused)
     async def refused(_request: Request, error: Refused):
@@ -113,6 +127,10 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
     @app.exception_handler(Exception)
     async def failed(_request: Request, _error):
         return error_response(500, "internal", "Something went wrong.")
+
+    @app.api_route("/ping", methods=["GET", "HEAD"])
+    async def ping():
+        return {"ok": True}  # no database call: a free database may stay asleep
 
     @app.get("/healthz")
     async def healthz(request: Request):

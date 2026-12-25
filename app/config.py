@@ -18,6 +18,7 @@ class Settings:
     desk_contact: str
     tms_base_url: str = DEFAULT_TMS_URL
     llm_model: str = DEFAULT_MODEL
+    groq_api_key: str = ""  # optional second model provider
     eval_enabled: bool = False
     eval_budget_seconds: float = 50
     tms_keys_dedupe: bool = True
@@ -32,6 +33,7 @@ class Settings:
     # The desk and the chat page: off unless both are set
     desk_password: str = ""
     cookie_secret: str = ""
+    hook_secret: str = ""  # the webhook is off without it
 
     @property
     def desk_enabled(self) -> bool:
@@ -54,6 +56,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     missing = [name for name in REQUIRED if not value(name)]
     if missing:
         raise RuntimeError(f"Missing required setting(s): {', '.join(missing)}")
+    if "-pooler." in value("DATABASE_URL"):  # the worker's lock needs a session of its own
+        raise RuntimeError("DATABASE_URL must be the direct connection string, not the pooled one")
     worker = value("WORKER_ENABLED").lower() == "true"
     if worker and not value("TMS_API_KEY"):
         raise RuntimeError("Missing required setting(s): TMS_API_KEY")
@@ -62,10 +66,10 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         pilot_brands=tuple(b.strip() for b in value("PILOT_BRANDS").split(",") if b.strip()),
         max_open_cases=int(value("MAX_OPEN_CASES", "50")), quiet_hours=_hours(value("QUIET_HOURS")),
         reminder_minutes=int(value("REMINDER_MINUTES", "45")), handoff_minutes=int(value("HANDOFF_MINUTES", "90")),
-        desk_password=value("DESK_PASSWORD"), cookie_secret=value("COOKIE_SECRET"),
+        desk_password=value("DESK_PASSWORD"), cookie_secret=value("COOKIE_SECRET"), hook_secret=value("HOOK_SECRET"),
         database_url=value("DATABASE_URL"), llm_api_key=value("LLM_API_KEY"),
         encryption_key=value("ENCRYPTION_KEY"), pii_pepper=value("PII_PEPPER"), desk_contact=value("DESK_CONTACT"),
-        tms_base_url=value("TMS_BASE_URL", DEFAULT_TMS_URL), llm_model=value("LLM_MODEL", DEFAULT_MODEL),
+        tms_base_url=value("TMS_BASE_URL", DEFAULT_TMS_URL), llm_model=value("LLM_MODEL", DEFAULT_MODEL), groq_api_key=value("GROQ_API_KEY"),
         eval_enabled=value("EVAL_ENDPOINTS_ENABLED").lower() == "true",
         eval_budget_seconds=float(value("EVAL_BUDGET_SECONDS", "50")),
         tms_keys_dedupe=value("TMS_KEYS_DEDUPE", "true").lower() != "false")

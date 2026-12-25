@@ -1,4 +1,4 @@
-"""The only code that calls the LLM. One structured call per customer message (05).
+"""The only code that calls an LLM. One structured call per customer message (05).
 
 It receives text that the privacy gate has already masked, and returns labels only: it cannot
 write a reply, make an offer or change anything. Any failure becomes `unclear`.
@@ -19,6 +19,8 @@ log = logging.getLogger("app.llm")
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 TIMEOUTS = (8.0, 15.0)  # first and second try; both cut short by the request's deadline
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL = "openai/gpt-oss-20b"  # the second model, asked only when the first fails
 PROMPT_VERSION = "v1"
 
 PROMPT = """You label one customer message about a failed parcel delivery in India.
@@ -84,7 +86,6 @@ def _retry_delay(response: httpx.Response) -> float:
 
 
 async def call_model(http: httpx.AsyncClient, api_key: str, model: str, prompt: str, schema: dict) -> ModelAnswer:
-    """The only provider-specific code. Changing provider means editing this function."""
     config = {"temperature": 0, "maxOutputTokens": 200, "responseMimeType": "application/json",
               "responseJsonSchema": schema, "thinkingConfig": {"thinkingLevel": "minimal"}}
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
@@ -100,6 +101,24 @@ async def call_model(http: httpx.AsyncClient, api_key: str, model: str, prompt: 
         raise ModelError("no text in the response")
     out = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)  # thinking is billed
     return ModelAnswer(text, usage.get("promptTokenCount"), out or None)
+
+
+async def call_groq(http: httpx.AsyncClient, api_key: str, model: str, prompt: str, schema: dict) -> ModelAnswer:
+    """Same prompt and schema, OpenAI-style request. Strict mode holds the model to the schema."""
+    body = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0,
+            "max_completion_tokens": 600, "reasoning_effort": "low",  # the limit includes reasoning
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "understanding", "strict": True, "schema": schema}}}
+    response = await http.post(GROQ_URL, json=body, headers={"Authorization": f"Bearer {api_key}"})
+    if response.status_code != 200:
+        raise ModelError(f"http {response.status_code}")
+    try:
+        data = response.json()
+        text = data["choices"][0]["message"]["content"]
+        usage = data.get("usage", {})
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise ModelError("no text in the response")
+    return ModelAnswer(text or "", usage.get("prompt_tokens"), usage.get("completion_tokens"))
 
 
 def build_prompt(masked: str, reason_code: str, last_question: str | None) -> str:

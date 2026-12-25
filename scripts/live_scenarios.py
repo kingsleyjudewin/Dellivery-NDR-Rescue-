@@ -58,6 +58,6 @@ SCENARIOS = [
     ('"ok" after closing', "hinglish", CNR, ["kal shaam ko aa jao", "haan", "theek hai", "ok"], book("+1", "evening"), ["done_reattempt"]),
 ]
 
-# STOP is last: every sandbox NDR made by us has the same phone, so it silences the whole tenant.
+# STOP is last. Every sandbox NDR made by us has the same phone, so eval tenants block by AWB only.
 STOPS = [("STOP", "en", "STOP"), ("STOP", "hi", "मैसेज भेजना बंद करो"),
          ("STOP", "hinglish", "message mat bhejo"), ("STOP", "ta", "செய்தி அனுப்பாதீர்கள்")]

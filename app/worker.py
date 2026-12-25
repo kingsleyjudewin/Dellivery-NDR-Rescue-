@@ -1,6 +1,7 @@
 """Work that happens outside a request: unsettled writes, reminders, new NDRs and purging (02, ADR-006).
 
-One instance runs at a time, held by an advisory lock. Every "is it due?" compares against the clock
+One instance runs at a time, held by an advisory lock. It works every few seconds only while someone is
+using the app; when idle it holds no connection and sleeps until the next timer, so a free database can sleep. Every "is it due?" compares against the clock
 passed in, so tests move the clock instead of waiting. Stage changes still go through cases/store.py.
 """
 import asyncio
@@ -27,6 +28,12 @@ GIVE_UP_AFTER = timedelta(minutes=30)
 STUCK_AFTER = timedelta(minutes=5)
 JOB_SECONDS = 40  # time budget for one write or one page
 KEPT_DAYS = 30
+IDLE_AFTER = timedelta(minutes=10)  # this long without a request and the worker stops polling
+IDLE_SLEEP = (timedelta(minutes=5), timedelta(hours=6))  # shortest and longest sleep while idle
+
+NEXT_DUE = """SELECT least(
+    (SELECT min(next_action_at) FROM cases WHERE stage IN ('awaiting_customer','awaiting_confirmation') AND owner='agent'),
+    (SELECT min(next_try_at) FROM tms_writes WHERE status IN ('pending','unknown','acknowledged'))) AS at"""
 
 PURGE = (
     "UPDATE tenants SET tms_key_enc=NULL WHERE key_expires_at < %(now)s",
@@ -45,31 +52,58 @@ class Worker:
         self.pool, self.background = service.pool, service.background
         self.last_run: datetime | None = None
         self.page, self.next_sweep, self.swept_once, self.next_purge = 1, None, False, None
+        self.last_request, self.wake = now(), asyncio.Event()
+
+    def touch(self) -> None:
+        """A request arrived: start polling again."""
+        self.last_request = self.now()
+        self.wake.set()
+
+    def idle(self) -> bool:
+        return self.now() - self.last_request >= IDLE_AFTER
 
     async def run(self) -> None:
         """Until cancelled. A second instance waits for the lock and does nothing."""
         while True:
+            pause = timedelta(seconds=TICK_SECONDS)
             try:
-                async with self.pool.connection() as holder:
-                    got = await (await holder.execute("SELECT pg_try_advisory_lock(%s)", (LOCK,))).fetchone()
-                    if got[0]:
-                        try:
-                            while True:
-                                await self.tick()
-                                await asyncio.sleep(TICK_SECONDS)
-                                await holder.execute("SELECT 1")  # lost connection means lost lock: start again
-                        finally:
-                            if not holder.closed:
-                                await holder.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
+                pause = await self._hold_lock_and_work() or pause
             except asyncio.CancelledError:
                 raise
             except Exception:
                 log.exception("worker stopped; retrying")
-            await asyncio.sleep(TICK_SECONDS)
+            self.wake.clear()
+            try:  # a request ends the sleep early
+                await asyncio.wait_for(self.wake.wait(), pause.total_seconds())
+            except TimeoutError:
+                pass
+
+    async def _hold_lock_and_work(self) -> timedelta | None:
+        """Ticks while the app is in use. Returns how long to sleep once it is idle."""
+        async with self.pool.connection() as holder:
+            if not (await (await holder.execute("SELECT pg_try_advisory_lock(%s)", (LOCK,))).fetchone())[0]:
+                return None
+            try:
+                while True:
+                    await self.tick()
+                    if self.idle():
+                        return await self.sleep_time()
+                    await asyncio.sleep(TICK_SECONDS)
+                    await holder.execute("SELECT 1")  # lost connection means lost lock: start again
+            finally:
+                if not holder.closed:
+                    await holder.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
+
+    async def sleep_time(self) -> timedelta:
+        """Until the next reminder, handoff or write retry, within IDLE_SLEEP."""
+        shortest, longest = IDLE_SLEEP
+        due = (await self._rows(NEXT_DUE))[0]["at"]
+        return longest if due is None else min(longest, max(shortest, due - self.now()))
 
     async def tick(self) -> None:
         """One round. A failing job is logged and does not stop the others."""
-        for job in (self.retry_writes, self.settle_cases, self.timers, self.sweep, self.contact, self.purge):
+        looking = () if self.idle() else (self.sweep, self.contact)  # new NDRs wait until someone is here
+        for job in (self.retry_writes, self.settle_cases, self.timers, *looking, self.purge):
             try:
                 await job()
             except TmsError as error:

@@ -8,7 +8,9 @@ SCHEMA_LOCK = 727_001  # any fixed number; every instance of the app uses the sa
 
 
 async def open_pool(url: str) -> AsyncConnectionPool:
-    pool = AsyncConnectionPool(url, min_size=1, max_size=10, open=False, kwargs={"autocommit": True})
+    # A free database sleeps and drops its connections: keep none when idle, and test each before use.
+    pool = AsyncConnectionPool(url, min_size=0, max_size=10, max_idle=60, open=False, kwargs={"autocommit": True},
+                               check=AsyncConnectionPool.check_connection)
     await pool.open(wait=True, timeout=10)
     return pool
 

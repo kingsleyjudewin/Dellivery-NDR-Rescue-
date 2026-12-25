@@ -47,4 +47,5 @@ Window: NDRs with `attempted_at` in the chosen dates, IST. Eval traffic is exclu
 - "Rescue booked" is not a delivery and must never be labelled as one.
 - Possible saving is rescues booked × ₹150 to ₹200, labelled "if all are delivered".
 - Below 30 cases, show the count instead of a rate.
-- WhatsApp cost is an estimate, because the pilot uses a web chat page. Label it so.
+- WhatsApp cost is an estimate, because the pilot uses a web chat page. Label it so. Rate: ₹0.115 per outgoing
+  message before GST, from Meta's India rate card. Hosting is ₹0 on free plans.

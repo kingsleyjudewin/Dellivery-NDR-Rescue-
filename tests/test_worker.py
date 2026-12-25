@@ -260,3 +260,29 @@ def test_only_one_worker_runs(empty_database, monkeypatch):
         await asyncio.gather(*tasks, return_exceptions=True)
 
     run(empty_database, scenario)
+
+
+def test_an_idle_worker_leaves_the_database_alone(empty_database, monkeypatch):
+    monkeypatch.setattr("app.worker.TICK_SECONDS", 0.02)
+
+    async def scenario(w):
+        worker, clock = worker_for(w)
+        await w.start()
+        assert timedelta(minutes=40) < await worker.sleep_time() <= timedelta(minutes=45)  # the reminder
+        used = []
+        real = w.pool.connection
+        monkeypatch.setattr(w.pool, "connection", lambda *a, **k: used.append(1) or real(*a, **k))
+        clock.forward(minutes=11)
+        task = asyncio.create_task(worker.run())
+        await asyncio.sleep(0.3)
+        first = len(used)
+        await asyncio.sleep(0.3)
+        assert len(used) == first and worker.next_sweep is None  # one round, no sweep, then silence
+        worker.touch()
+        await asyncio.sleep(0.3)
+        assert len(used) > first and worker.swept_once
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    run(empty_database, scenario)
+

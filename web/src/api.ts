@@ -1,7 +1,7 @@
 export type Row = {
   id: string; awb: string; brand: string; reason: string; language: string; stage: string; owner: string;
   operator: string | null; handoff_reason: string | null; outcome: string | null; write_status: string | null;
-  attempt_no: number | null; last_activity: string;
+  attempt_no: number | null; last_activity: string; test_data: boolean;
 };
 export type Message = {
   sender: "customer" | "agent" | "operator"; text: string; at: string; note?: string;
