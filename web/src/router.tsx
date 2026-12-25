@@ -13,9 +13,9 @@ export function go(to: string, replace = false) {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-export function Link({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+export function Link({ to, className, children, current }: { to: string; className?: string; children: ReactNode; current?: boolean }) {
   return (
-    <a href={to} className={className} onClick={(event) => {
+    <a href={to} className={className} aria-current={current ? "page" : undefined} onClick={(event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
       go(to);

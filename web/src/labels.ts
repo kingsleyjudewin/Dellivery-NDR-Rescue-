@@ -18,6 +18,14 @@ const OUTCOMES: Record<string, string> = {
   superseded: "Replaced by a newer case",
 };
 export type Tone = "red" | "amber" | "green" | "grey";
+export const sentence = (code: string) => words(code).replace(/^./, (c) => c.toUpperCase()).replace(/^Ndr\b/, "NDR");
+const DAY = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+/** "2026-12-28" as "Mon, 28 Dec". Anything else is shown as it is. */
+export const day = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? DAY.format(new Date(iso)) : iso);
+export const STAGES: Record<string, string> = {
+  new: "Not yet contacted", awaiting_customer: "Waiting for customer", awaiting_confirmation: "Waiting for confirmation",
+  executing: "Booking", closed: "Closed",
+};
 
 export const words = (code: string | null | undefined) => (code ?? "").replaceAll("_", " ");
 export const handoff = (code: string | null) => (code ? HANDOFFS[code] ?? words(code) : "");

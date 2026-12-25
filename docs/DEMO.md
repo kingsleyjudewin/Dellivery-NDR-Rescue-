@@ -6,12 +6,12 @@ sleeping free service has woken. All data shown is test data.
 
 | Time | Show | Say | If it fails |
 |---|---|---|---|
-| 0:00 | Inbox: Needs you, then the four numbers | Second attempts first; "rescue booked" is not "delivered" | Screenshot `inbox-desktop.png` |
-| 0:45 | A booked case: conversation, shipment, write status, timeline | Nothing was written until the customer said yes | Screenshot `case-booked-desktop.png` |
+| 0:00 | Command Center: the figures, then Needs you | Second attempts first; "rescue booked" is not "delivered" | Screenshot `command-1440.png` |
+| 0:45 | A booked case: conversation, shipment, write status, timeline | Nothing was written until the customer said yes | Screenshot `case-booked-1440.png` |
 | 1:30 | From a waiting case, "Open the customer chat page"; type `kal shaam ko aa jao`, then `haan` | Hinglish in, a full date back, then "booked" only after the TMS accepts | The evaluation API with `curl` (below); if the model is slow, the word list answers |
-| 2:45 | Desk case updates by itself; **Take over** another waiting case; send one line; type as the customer | The agent stays silent once a person owns the case | Screenshot `case-needs-you-desktop.png` |
-| 3:45 | As the customer in another waiting case, type `STOP`, then anything | One confirmation, then silence; no model involved | Show an "Opted out" case in Closed |
-| 4:15 | Results page | Counts below 30, the cost estimate and what it leaves out | Screenshot `results-desktop-full.png` |
+| 2:45 | Desk case updates by itself; **Take over** another waiting case; send one line; type as the customer | The agent stays silent once a person owns the case | Screenshot `case-queued-1440.png` |
+| 3:45 | As the customer in another waiting case, type `STOP`, then anything | One confirmation, then silence; no model involved | Show an "Opted out" case under Shipments, Closed |
+| 4:15 | Analytics | Counts below 30, the cost estimate and what it leaves out | Screenshot `analytics-1440.png` |
 | 4:40 | `NOTE.md`: what is not done | No phone channel yet; no delivery status | |
 
 Waiting cases get used up. Seed again, or create a new sandbox NDR and use the evaluation API:
