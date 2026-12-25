@@ -8,6 +8,7 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from app import logs
 from app.config import load_settings
 from app.db import apply_schema, open_pool
 from app.main import app
@@ -66,3 +67,11 @@ def test_healthz_is_200_with_a_database_and_503_without(empty_database, monkeypa
 def test_check_schema_passes_on_an_empty_database(empty_database):
     result = subprocess.run([sys.executable, str(CHECK_SCHEMA), empty_database], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_chat_link_tokens_are_not_logged():
+    for path in ("/c/6162.deadbeef", "/api/chat/6162.deadbeef"):
+        line = logs.redact(f'127.0.0.1 - "GET {path} HTTP/1.1" 200')
+        assert "deadbeef" not in line and "[token]" in line and line.endswith('HTTP/1.1" 200')
+    assert logs.redact("GET /desk/cases/abc") == "GET /desk/cases/abc"
+

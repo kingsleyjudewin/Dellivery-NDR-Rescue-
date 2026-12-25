@@ -1,10 +1,12 @@
-"""Removes keys, phone numbers and long digit runs from every log line, tracebacks included."""
+"""Removes keys, chat link tokens, phone numbers and long digit runs from every log line, tracebacks included."""
 import logging
 import re
 
 from app.agent.privacy import LONG_NUMBER
 
 DIGITS = re.compile(r"\d{6,}")
+# The server logs each request path, and a chat link's token opens that conversation.
+CHAT_LINK = re.compile(r"(/(?:api/chat|c)/)[^\s/?\"]+")
 _secrets: set[str] = set()
 
 
@@ -16,6 +18,7 @@ def hide(secret: str) -> None:
 def redact(text: str) -> str:
     for secret in _secrets:
         text = text.replace(secret, "[key]")
+    text = CHAT_LINK.sub(r"\1[token]", text)
     return DIGITS.sub("[number]", LONG_NUMBER.sub("[number]", text))
 
 
