@@ -47,6 +47,23 @@ def test_background_work_gets_12_and_customers_the_rest():
     assert asyncio.run(go()) == (12, 16)
 
 
+def test_near_the_limit_only_calls_a_customer_waits_on_go_out():
+    clock = Clock()
+    limiter = Limiter(clock=clock, sleep=clock.sleep)
+
+    async def go():
+        for _ in range(20):
+            assert await limiter.acquire("t", clock() + 0)
+        assert not await limiter.acquire("t", clock() + 0, background=True)  # the worker waits
+        assert not await limiter.acquire("t", clock() + 0, can_wait=True)  # and so does a read-back
+        for _ in range(8):
+            assert await limiter.acquire("t", clock() + 0)  # writes still go
+        assert limiter.wait_time("t", background=True) == 60 and not await limiter.acquire("t", clock() + 0)
+        assert await limiter.acquire("t", clock() + 61, background=True)
+
+    asyncio.run(go())
+
+
 def test_retry_after_pauses_the_key_only():
     clock = Clock()
     limiter = Limiter(clock=clock, sleep=clock.sleep)

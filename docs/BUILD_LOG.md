@@ -15,6 +15,10 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Phase 2, step 6 | Two live conversations ended `unclear` | The model missed the 6 s limit twice | 8 s then 15 s, and a word-matching backup | aa345ca |
 | Phase 3, step 0 | STOP on one test NDR silenced every later one | All sandbox-created NDRs share one phone | Eval tenants block by AWB | aa345ca |
 | Phase 3, step 0 | The backup refused "I had no cash. Can I pay online?" | Negation applied across sentences | Negation counts within its clause | see next commit |
+| Phase 4, step 0 | Live eval: an off-topic question was read as "today" | Both model tries timed out; the word list did not know "कैसा" | Fix after the hard test's first score | open |
+| Phase 4, step 0 | Live eval: a fraud complaint got "I didn't understand" | A comma with no known cue is treated as a possible address | Fix after the hard test's first score | open |
+| Phase 4, step 0 | Live eval: scenario 37 expected a phone-wide block on an eval tenant | The scenario predated the AWB scope | Scenario expects the next AWB to be contacted | de0c995 |
+| Phase 4, step 1 | 20 conversations on one key left 7 bookings pending | Read-backs and writes shared 28 calls a minute | Writes get a reserve; the worker reads back | see next commit |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.

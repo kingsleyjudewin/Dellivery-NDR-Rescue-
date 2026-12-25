@@ -55,7 +55,7 @@ The second 4xx row matters: the first try may have worked, so a refusal of the s
 run(write, deadline):
   in one transaction: attempts += 1, status = unknown, add event write_attempted
   send body with the saved idempotency_key
-  2xx          -> acknowledged, then read back -> verified
+  2xx          -> acknowledged, reply; the worker then reads back -> verified (inline if no worker runs)
   4xx          -> table above
   429 / 5xx / no answer -> wait, repeat until deadline
   at deadline  -> leave as is; the worker continues

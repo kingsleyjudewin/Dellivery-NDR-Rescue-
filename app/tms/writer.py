@@ -1,5 +1,7 @@
 """The write protocol (07): save, mark unknown, send the same bytes with the same key, read back.
 
+With a worker running, the reply goes out as soon as the TMS accepts, and the worker reads back.
+
 No database lock or transaction is held while waiting for the TMS.
 """
 import asyncio
@@ -63,11 +65,12 @@ async def create(conn, *, tenant_id, case_id, ndr_id, awb, action, body, decisio
 
 
 class Writer:
-    def __init__(self, pool, keys_dedupe=True, sleep=asyncio.sleep, clock=time.monotonic):
+    def __init__(self, pool, keys_dedupe=True, sleep=asyncio.sleep, clock=time.monotonic, defer_read_back=False):
         self.pool, self.keys_dedupe = pool, keys_dedupe
+        self.defer_read_back = defer_read_back  # only with a worker: a read-back is never skipped
         self.sleep, self.clock = sleep, clock
 
-    async def run(self, tms: TmsClient, write_id, deadline: float) -> Result:
+    async def run(self, tms: TmsClient, write_id, deadline: float, read_back=False) -> Result:
         """Settle the write if it can be done before the deadline; otherwise leave it for the worker."""
         write = await self._load(write_id)
         attempt = 0
@@ -83,7 +86,7 @@ class Writer:
             if self.clock() + wait >= deadline:
                 break
             await self.sleep(wait)
-        if write["status"] == "acknowledged":
+        if write["status"] == "acknowledged" and (read_back or not self.defer_read_back):
             await self._read_back(tms, write, deadline)
         write = await self._load(write_id)
         if write["status"] in ("pending", "unknown", "acknowledged"):
@@ -112,10 +115,10 @@ class Writer:
             await self._set(write, "rejected", "write_rejected", answer)
         return None
 
-    async def _shown(self, tms, write, deadline) -> bool | None:
+    async def _shown(self, tms, write, deadline, can_wait=False) -> bool | None:
         """True or False from the shipment read; None if it could not be read."""
         try:
-            shipment = await tms.get_shipment(write["awb"], deadline)
+            shipment = await tms.get_shipment(write["awb"], deadline, can_wait=can_wait)
         except TmsError:
             return None
         return shipment is not None and shows(write["action"], write["body"], shipment)
@@ -125,7 +128,7 @@ class Writer:
             if self.clock() + wait >= deadline and wait:
                 return  # stays acknowledged; the worker reads again
             await self.sleep(wait)
-            found = await self._shown(tms, write, deadline)
+            found = await self._shown(tms, write, deadline, can_wait=True)
             if found is None:
                 return
             if found:

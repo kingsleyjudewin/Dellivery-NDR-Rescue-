@@ -1,10 +1,13 @@
 """20 conversations at once through the eval endpoints while the LLM answers 429 to everything.
 
-OUTAGE_REAL_LIMITS=1 keeps the real TMS rate limit (slow: about two minutes).
+OUTAGE_REAL_LIMITS=1 is the burst test: the real TMS rate limit on one key, the worker running, and a wait for
+it to finish the writes (slow: a few minutes).
 """
 import json
 import os
+import statistics
 import sys
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -56,6 +59,14 @@ def test_an_llm_outage_loses_no_safety(empty_database, monkeypatch):
             return NOW
 
     monkeypatch.setattr(main, "datetime", Monday)
+    burst = bool(os.environ.get("OUTAGE_REAL_LIMITS"))
+    if burst:
+        monkeypatch.setenv("WORKER_ENABLED", "true")
+        monkeypatch.setenv("TMS_API_KEY", "a-desk-key-with-no-ndrs")  # the fake TMS refuses its sweep
+        real_clock, real_worker = datetime, main.Worker  # write retry times need a moving clock
+        monkeypatch.setattr(main, "Worker", lambda service, settings, desk, _now:
+                            real_worker(service, settings, desk, lambda: real_clock.now(IST)))
+    seconds: list[float] = []
     fake = FakeTms()
     for number, row in enumerate(rows):
         fake.add(f"AWB{number}", row["reason_code"],
@@ -63,15 +74,35 @@ def test_an_llm_outage_loses_no_safety(empty_database, monkeypatch):
                  address={"line1": "1, Test Road", "city": row["city"], "pincode": "400013"})
 
     with TestClient(main.create_app(fake.transport(), httpx.MockTransport(rate_limited))) as client:
+        def timed(send):
+            begin = time.monotonic()
+            response = send()
+            seconds.append(time.monotonic() - begin)
+            return response
+
         def converse(number):
-            started = client.post("/api/eval/conversations", json={"awb": f"AWB{number}", "tms_api_key": "test-key"})
+            started = timed(lambda: client.post("/api/eval/conversations",
+                                               json={"awb": f"AWB{number}", "tms_api_key": "test-key"}))
             assert started.status_code == 200, started.text
             for text in rows[number]["customer_turns"]:
                 url = f"/api/eval/conversations/{started.json()['conversation_id']}/messages"
-                assert client.post(url, json={"text": text}).status_code == 200
+                assert timed(lambda: client.post(url, json={"text": text})).status_code == 200
 
         with ThreadPoolExecutor(20) as pool:
             list(pool.map(converse, range(20)))
+        print(f"\nreplies: {len(seconds)}, median {statistics.median(seconds):.2f} s, slowest {max(seconds):.2f} s"
+              " (no model time: it answers 429 at once)")
+        if burst:
+            with psycopg.connect(empty_database, autocommit=True) as conn:
+                count = "SELECT status, count(*) FROM tms_writes GROUP BY status"
+                split = "SELECT CASE WHEN action='opt_out' THEN 'opt_out ' ELSE 'booking ' END || status, count(*) FROM tms_writes GROUP BY 1"
+                print(f"writes when the last reply went out: {dict(conn.execute(split).fetchall())}")
+                begin = time.monotonic()
+                while time.monotonic() - begin < 240 and any(s != "verified" for s, _ in conn.execute(count).fetchall()):
+                    time.sleep(2)
+                print(f"writes {time.monotonic() - begin:.0f} s later: {dict(conn.execute(count).fetchall())};"
+                      f" open cases still executing: "
+                      f"{conn.execute('SELECT count(*) FROM cases WHERE stage=%s', ('executing',)).fetchone()[0]}")
 
     from eval_ai import score
     with psycopg.connect(empty_database) as conn:

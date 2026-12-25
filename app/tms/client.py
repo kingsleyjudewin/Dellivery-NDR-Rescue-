@@ -70,11 +70,12 @@ class TmsClient:
         self.sleep, self.clock = sleep, clock
         self._headers = {"Authorization": f"Bearer {key}"}
 
-    async def send(self, method: str, path: str, name: str, deadline: float, background=False, **request) -> Answer:
+    async def send(self, method: str, path: str, name: str, deadline: float, background=False, can_wait=False,
+                   **request) -> Answer:
         """One attempt. `name` is what gets logged: it never holds an AWB, key or body."""
         background = background or self.background
-        if not await self.limiter.acquire(self.tenant, deadline, background):
-            return Answer(429, retry_after=self.limiter.wait_time(self.tenant, background))  # not sent
+        if not await self.limiter.acquire(self.tenant, deadline, background, can_wait):
+            return Answer(429, retry_after=self.limiter.wait_time(self.tenant, background, can_wait))  # not sent
         headers = self._headers | request.pop("headers", {})
         started = self.clock()
         try:
@@ -126,8 +127,9 @@ class TmsClient:
             raise TmsUnavailable()
         return answer.data.get("data", []), answer.data.get("next_page")
 
-    async def get_shipment(self, awb: str, deadline: float, background=False) -> dict | None:
-        answer = await self._read(f"/v1/shipments/{quote(awb, safe='')}", "/v1/shipments/{awb}", deadline, background)
+    async def get_shipment(self, awb: str, deadline: float, background=False, can_wait=False) -> dict | None:
+        answer = await self._read(f"/v1/shipments/{quote(awb, safe='')}", "/v1/shipments/{awb}", deadline, background,
+                                  can_wait=can_wait)
         if answer.status == 404:
             return None
         if not answer.ok:

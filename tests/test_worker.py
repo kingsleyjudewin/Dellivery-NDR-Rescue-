@@ -286,3 +286,35 @@ def test_an_idle_worker_leaves_the_database_alone(empty_database, monkeypatch):
 
     run(empty_database, scenario)
 
+
+def test_the_reply_comes_first_and_the_worker_reads_back(empty_database):
+    async def scenario(w):
+        w.service.writer.defer_read_back = True
+        worker, clock = worker_for(w)
+        case, _ = await w.start()
+        await w.say(case, "tomorrow evening")
+        assert (await w.say(case, "yes")) == [BOOKED]
+        assert await w.rows("SELECT status FROM tms_writes") == [("acknowledged",)]
+        clock.forward(seconds=1)
+        await worker.retry_writes()
+        assert await w.rows("SELECT status FROM tms_writes") == [("verified",)] and w.fake.booked() == 1
+
+    run(empty_database, scenario)
+
+
+def test_a_booking_changed_before_its_read_back_raises_no_alarm(empty_database):
+    async def scenario(w):
+        w.service.writer.defer_read_back = True
+        worker, clock = worker_for(w)
+        case, _ = await w.start()
+        await w.say(case, "tomorrow evening")
+        await w.say(case, "yes")
+        await w.say(case, "tomorrow morning")
+        await w.say(case, "yes")
+        clock.forward(minutes=31)
+        await worker.retry_writes()
+        statuses = await w.rows("SELECT status, body->>'slot' FROM tms_writes ORDER BY created_at")
+        assert statuses == [("acknowledged", "evening"), ("verified", "morning")]
+
+    run(empty_database, scenario)
+

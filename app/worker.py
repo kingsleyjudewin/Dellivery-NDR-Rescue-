@@ -31,9 +31,15 @@ KEPT_DAYS = 30
 IDLE_AFTER = timedelta(minutes=10)  # this long without a request and the worker stops polling
 IDLE_SLEEP = (timedelta(minutes=5), timedelta(hours=6))  # shortest and longest sleep while idle
 
-NEXT_DUE = """SELECT least(
+# An accepted write that a later booking, address or return has overtaken: the shipment no longer shows it,
+# and the later write is the one to read back.
+OVERTAKEN = """(w.status='acknowledged' AND EXISTS (SELECT 1 FROM tms_writes n WHERE n.tenant_id=w.tenant_id
+    AND n.ndr_id=w.ndr_id AND n.created_at > w.created_at AND n.action IN (w.action, 'rto') AND n.status <> 'rejected'))"""
+
+NEXT_DUE = ("""SELECT least(
     (SELECT min(next_action_at) FROM cases WHERE stage IN ('awaiting_customer','awaiting_confirmation') AND owner='agent'),
-    (SELECT min(next_try_at) FROM tms_writes WHERE status IN ('pending','unknown','acknowledged'))) AS at"""
+    (SELECT min(next_try_at) FROM tms_writes w WHERE status IN ('pending','unknown','acknowledged') AND NOT """
+            + OVERTAKEN + ")) AS at")
 
 PURGE = (
     "UPDATE tenants SET tms_key_enc=NULL WHERE key_expires_at < %(now)s",
@@ -134,14 +140,15 @@ class Worker:
     async def retry_writes(self) -> None:
         now = self.now()
         due = await self._rows(
-            "UPDATE tms_writes SET next_try_at=%s WHERE id IN (SELECT id FROM tms_writes WHERE status IN"
-            " ('pending','unknown','acknowledged') AND next_try_at <= %s ORDER BY next_try_at LIMIT 5"
+            "UPDATE tms_writes SET next_try_at=%s WHERE id IN (SELECT id FROM tms_writes w WHERE status IN"
+            " ('pending','unknown','acknowledged') AND next_try_at <= %s AND NOT " + OVERTAKEN +
+            " ORDER BY status='acknowledged', next_try_at LIMIT 5"  # unsent writes before read-backs
             " FOR UPDATE SKIP LOCKED) RETURNING id, tenant_id, case_id, created_at",
             (now + timedelta(seconds=120), now))
         for write in due:
             try:
                 tms = await self.background(write["tenant_id"])
-                await self.service.writer.run(tms, write["id"], time.monotonic() + JOB_SECONDS)
+                await self.service.writer.run(tms, write["id"], time.monotonic() + JOB_SECONDS, read_back=True)
             except TmsError as error:  # an expired evaluator key, or an outage
                 log.warning("write=%s not sent: %s", write["id"], type(error).__name__)
             if now - write["created_at"] >= GIVE_UP_AFTER:

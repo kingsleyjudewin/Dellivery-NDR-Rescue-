@@ -120,7 +120,7 @@ def test_reads_that_disagree_after_success_go_to_review(empty_database):
             write_id = await new_write(pool, await make_case(pool))
             real = tms.get_shipment
 
-            async def stale(awb, deadline, background=False):
+            async def stale(awb, deadline, background=False, **_priority):
                 return (await real(awb, deadline)) | {"next_attempt": None}
 
             tms.get_shipment = stale

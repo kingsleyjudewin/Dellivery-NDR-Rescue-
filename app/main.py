@@ -54,7 +54,7 @@ def build_service(settings: Settings, pool, tms_http: httpx.AsyncClient, llm_htt
     if settings.groq_api_key:
         groq = partial(understand.call_groq, llm_http, settings.groq_api_key, understand.GROQ_MODEL)
         second = partial(understand.understand, pool, groq, understand.GROQ_MODEL, timeouts=(8.0,))
-    return Service(pool, crypto, Writer(pool, settings.tms_keys_dedupe), tms_for,
+    return Service(pool, crypto, Writer(pool, settings.tms_keys_dedupe, defer_read_back=settings.worker_enabled), tms_for,
                    partial(understand.understand, pool, call, settings.llm_model),
                    lambda: datetime.now(IST), settings.desk_contact, partial(tms_for, background=True), second)
 
