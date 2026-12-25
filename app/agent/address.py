@@ -101,7 +101,8 @@ KEPT_AFTER_NAME = re.compile(r"(?<!\w)(?:ke peeche|ke samne|के पीछे|
 HOUSE_START = re.compile(r"(?<!\w)(?:flat|flatt|house|plot|door no|h\.? ?no|makaan|makan|मकान|வீட்டு)(?!\w)", re.IGNORECASE)
 # The last word of a house part, so "sector 21 reliance fresh ke paas" can be split.
 LINE_END = re.compile(
-    r"\d|^(?:nagar|colony|road|street|lane|cross|apartments?|society|extension|layout|sector|block|phase|gali|theru|नगर|कॉलोनी|गली|தெரு|நகர்)$",
+    r"\d|^(?:nagar|colony|road|street|lane|cross|apartments?|society|extension|layout|sector|block|phase|gali|theru|"
+    r"gardens?|compound|residency|towers|enclave|nivas|villa|complex|chowk|marg|vihar|नगर|कॉलोनी|गली|தெரு|நகர்)$",
     re.IGNORECASE,
 )
 HOUSE_SHAPE = re.compile(r"#\s?\d+|\b[A-Za-z]-\d+\b|\b\d+/\d+\b")

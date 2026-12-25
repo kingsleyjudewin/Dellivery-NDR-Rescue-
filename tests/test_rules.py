@@ -276,6 +276,22 @@ def test_opted_out_gets_no_reply_to_anything():
         assert (got.replies, got.action) == ((), None)
 
 
+@pytest.mark.parametrize("outcome, reply", [
+    ("reattempt", "done_reattempt"), ("address", "done_address"), ("prepaid", "done_prepaid"),
+    ("rto", "done_return"), ("closed_politely", "desk_contact")])
+def test_thanks_after_closing_repeats_the_outcome_once_without_desk_work(outcome, reply):
+    draft = Draft("reattempt", TOMORROW, "evening")
+    first = decide(said("acknowledge"), closed(outcome, draft=draft))
+    assert (names(first), first.action, first.stage) == ([reply], None, "closed")
+    again = decide(said("acknowledge"), closed(outcome, draft=draft, outcome_repeated=True))
+    assert (again.replies, again.action) == ((), None)
+
+
+def test_thanks_after_opting_out_stays_silent():
+    got = decide(said("acknowledge"), closed("opted_out"))
+    assert (got.replies, got.action) == ((), None)
+
+
 def test_stop_on_a_closed_case_opts_out_and_leaves_it_closed():
     got = decide(said("opt_out"), closed("reattempt"))
     assert (got.action, got.stage, got.outcome) == (Action("opt_out"), "closed", "reattempt")

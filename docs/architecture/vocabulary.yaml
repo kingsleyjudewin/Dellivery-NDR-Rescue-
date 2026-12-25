@@ -61,6 +61,27 @@ question_words:
   hinglish: ["kya", "kaun", "kaunsa", "konsa", "kyun", "kyon", "kab", "kahan", "kaise", "kitna"]
   ta: ["என்ன", "எது", "ஏன்", "எப்போது", "யார்", "எங்கே", "எவ்வளவு", "enna", "yen", "eppo", "evlo"]
 
+# A number beside one of these, or beside a month name, is a date and not an address.
+date_words:
+  en: ["date", "dated"]
+  hi: ["तारीख", "तारीख़"]
+  hinglish: ["tareekh", "tarikh", "taarikh"]
+  ta: ["தேதி", "தேதியில்", "thethi"]
+
+# The whole message only thanks us or agrees. Nothing is being asked for.
+acknowledge:
+  en: ["ok", "okay", "thanks", "thank you", "ok thanks", "ok thank you", "great", "great thanks", "fine", "got it"]
+  hi: ["धन्यवाद", "शुक्रिया", "ठीक है धन्यवाद", "अच्छा"]
+  hinglish: ["thik hai thanks", "theek hai thanks", "dhanyavaad", "shukriya", "accha", "achha", "theek"]
+  ta: ["நன்றி", "சரி நன்றி", "nandri", "seri nandri"]
+
+# Payment and order words: the message is about something other than an address.
+payment_words:
+  en: ["pay", "payment", "upi", "cash", "cod", "order"]
+  hi: ["भुगतान", "नकद", "ऑनलाइन", "ऑर्डर", "यूपीआई"]
+  hinglish: ["paise", "order", "payment", "upi", "online"]
+  ta: ["பணம்", "ஆன்லைனில்", "ஆர்டர்", "செலுத்தலாமா", "panam"]
+
 days:
   today:
     en: ["today"]
@@ -132,7 +153,11 @@ slots:
 address_words:
   en: ["address", "flat", "house no", "house number", "plot", "door no", "road", "street", "lane", "cross", "nagar", "colony",
        "sector", "block", "phase", "layout", "extension", "apartment", "apartments", "society", "tower", "floor", "near",
-       "behind", "opposite", "landmark", "pin", "pincode"]
-  hi: ["पता", "मकान", "गली", "कॉलोनी", "नगर", "सेक्टर", "मोहल्ला", "के पास", "के पीछे", "के सामने", "पिनकोड", "लैंडमार्क", "फ्लैट"]
-  hinglish: ["pata", "makaan", "makan", "gali", "gully", "mohalla", "ke paas", "ke pass", "ke peeche", "ke samne", "flat number"]
-  ta: ["முகவரி", "தெரு", "நகர்", "வீட்டு எண்", "அருகில்", "பின்புறம்", "எதிரில்", "பின்கோடு", "theru", "pakkathula"]
+       "behind", "opposite", "landmark", "pin", "pincode",
+       "garden", "gardens", "compound", "residency", "towers", "enclave", "nivas", "niwas", "villa", "complex", "chowk", "marg",
+       "vihar", "puram", "palayam", "circle", "bazaar", "market", "hostel", "quarters", "bhavan", "bhawan", "heights", "building"]
+  hi: ["पता", "मकान", "गली", "कॉलोनी", "नगर", "सेक्टर", "मोहल्ला", "के पास", "के पीछे", "के सामने", "पिनकोड", "लैंडमार्क", "फ्लैट",
+       "गार्डन", "कंपाउंड", "अपार्टमेंट", "सोसायटी", "रेसीडेंसी", "टावर", "एन्क्लेव", "लेआउट", "निवास", "विहार", "चौक", "मार्ग", "भवन", "बिल्डिंग", "बाग", "बस्ती"]
+  hinglish: ["pata", "makaan", "makan", "gali", "gully", "mohalla", "ke paas", "ke pass", "ke peeche", "ke samne", "flat number", "chawl", "wadi", "basti", "kothi", "bagh"]
+  ta: ["முகவரி", "தெரு", "நகர்", "வீட்டு எண்", "அருகில்", "பின்புறம்", "எதிரில்", "பின்கோடு", "theru", "pakkathula",
+       "தோட்டம்", "காம்பவுண்ட்", "காலனி", "அபார்ட்மெண்ட்", "குடியிருப்பு", "டவர்", "என்கிளேவ்", "லேஅவுட்", "இல்லம்", "நிவாஸ்", "புரம்", "பாளையம்"]

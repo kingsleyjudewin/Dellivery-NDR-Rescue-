@@ -46,6 +46,18 @@ def test_no_address_written_for_this_project_reaches_the_llm():
                 assert prepare(text, case).masked is None, text
 
 
+def test_gold_messages_that_are_not_addresses_still_reach_the_llm():
+    """The stricter rules must not push ordinary requests into the local path."""
+    kept = []
+    for row in gold_rows():
+        if row["gold"]["action"] in ("address_update", "opt_out", "no_reply"):
+            continue
+        got = prepare(row["customer_turns"][0], Case(row["reason_code"]))
+        if got.masked is None:
+            kept.append((row["conversation_id"], row["customer_turns"][0]))
+    assert not kept, kept
+
+
 def test_stored_name_and_address_are_hidden():
     case = Case("CUSTOMER_NOT_REACHABLE", customer_name="Asha Testperson", line1="Imaginary Villa")
     got = mask("this is asha, Asha Testperson, of Imaginary Villa. mail a@b.co", case)

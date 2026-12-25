@@ -78,7 +78,7 @@ A closed case is handled first, under "Closed cases". Otherwise, checked from th
 | 16 | refuse | "Shall we return this order?" | awaiting_confirmation, draft rto |
 | 17 | wants_offer | Cannot offer that; another delivery or a return? | Stay |
 | 18 | question, off_topic | Answer from known facts, or one line back to the delivery; repeat the open question | Stay |
-| 19 | unclear | Ask one simple question; second time, desk | unclear_count + 1 |
+| 19 | unclear, or acknowledge while a question is open | Ask one simple question; second time, desk | unclear_count + 1 |
 | 20 | abuse with no usable request | Apologise once, give the desk contact | Close as closed_politely |
 
 Any understood message resets `unclear_count`.
@@ -168,6 +168,7 @@ A closed case never changes stage. Its row and timeline are kept.
 |---|---|---|
 | any | STOP | Opt-out |
 | opted_out | Anything else | Recorded, no reply |
+| any other | `acknowledge` ("ok", "thanks") | Repeat the outcome once, then stay silent. No desk work |
 | address, prepaid, closed_politely | A valid request (reschedule, fix_address, pay_online, refuse, deny_order) | check_shipment. If it allows a change: linked case, then the decision table. Otherwise desk |
 | reattempt | Any request | Desk, until A1 is tested: a second booking must never be made |
 | rto, superseded, closed_by_desk | Anything | Desk |

@@ -31,7 +31,7 @@ class Understanding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     intent: Literal["reschedule", "pay_online", "refuse", "deny_order", "fix_address", "yes", "no",
                     "wants_offer", "opt_out", "abuse", "off_topic", "question", "wants_human",
-                    "reports_fraud", "payment_failed", "unclear"]
+                    "reports_fraud", "payment_failed", "acknowledge", "unclear"]
     day: Literal["today", "tomorrow", "day_after_tomorrow", "in_3_days", "later",
                  "mon", "tue", "wed", "thu", "fri", "sat", "sun", "date", "none"]
     day_of_month: int | None
@@ -67,6 +67,7 @@ class DecisionContext:
     unclear_count: int = 0
     pincode_refusals: int = 0
     outside_window_requests: int = 0
+    outcome_repeated: bool = False  # the outcome was already repeated after closing
 
 
 @dataclass(frozen=True)
@@ -299,11 +300,19 @@ HANDLERS = {
     "question": _question,
     "off_topic": _off_topic,
     "unclear": lambda understanding, context: _unclear(context),
+    "acknowledge": lambda understanding, context: _unclear(context),  # a question is still open
     "abuse": _abuse,
 }
 
 
 # ---- closed cases ----
+
+def _outcome_reply(context: DecisionContext) -> Reply:
+    draft = context.draft
+    if context.outcome == "reattempt" and draft.date and draft.slot:
+        return Reply("done_reattempt", {"date": draft.date, "slot": draft.slot})
+    done = {"address": "done_address", "prepaid": "done_prepaid", "rto": "done_return"}
+    return Reply(done.get(context.outcome, "desk_contact"))
 
 def _closed(understanding: Understanding, context: DecisionContext) -> Decision:
     """A closed case never changes. A later request goes to a new, linked case or to the desk."""
@@ -312,6 +321,8 @@ def _closed(understanding: Understanding, context: DecisionContext) -> Decision:
         return _result(context)  # recorded, no reply
     if intent == "opt_out":
         return _result(context, "done_opt_out", action=Action("opt_out"))
+    if intent == "acknowledge":  # repeat the outcome once, and give the desk nothing to do
+        return _result(context) if context.outcome_repeated else _result(context, _outcome_reply(context))
     if context.outcome in REOPENABLE and intent in REQUESTS:
         if context.shipment_check == "unchecked":
             return _result(context, action=Action("check_shipment"))

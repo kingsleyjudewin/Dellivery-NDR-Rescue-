@@ -16,16 +16,18 @@ Order matters. The first match wins.
 |---|---|---|
 | 1 | Normalise: NFKC, Hindi and Tamil digits to 0-9, trim | |
 | 2 | Whole message is an exact opt-out word, or the message contains an opt-out phrase | Local: `opt_out`. This has priority over every other reading |
-| 3 | Whole message is a listed yes or no | Confirmation pending: local `yes` or `no`. Nothing pending: local `unclear` |
+| 3 | Whole message is a listed yes or no, or only thanks or agrees | Confirmation pending: local `yes` or `no`. Otherwise local `acknowledge` for thanks, or for yes on a closed case; else `unclear` |
+| 3a | A number beside a month name or date word, with no address signal ("30 December") | Treated as step 6, in any case: it is a date |
 | 4 | **Address mode**: the case is `ADDRESS_ISSUE` with no address confirmed yet, or we last asked for an address part, or the draft action is `address` | See "Address mode" below |
-| 5 | Phone numbers removed first, then any address signal in what is left | Local, see below. Never the LLM |
+| 5 | Phone numbers removed first, then any address signal in what is left | A day or slot word with no house line and no pincode: not an address, step 6. Otherwise local, see below |
+| 5a | The message has a comma and no non-address cue | Local `unclear`: ask a clarifying question |
 | 6 | Anything else | Mask phone numbers, emails, digit runs of 4 or more, and this case's stored name and address line. Then call the LLM |
 
 **Address signals:** a listed address word; a house-number shape (`B-17`, `12/4`, `#302`); a run of 5 to 7 digits, or 3 and 3 digits with a space or hyphen.
 
 **Address mode (step 4),** first match wins:
-1. Any digit or address word: local processing. Never the LLM.
-2. A non-address cue from `vocabulary.yaml` (day, weekday or slot word, refusal, offer, abuse, question word, request for a person): mask as in step 6, then call the LLM.
+1. Any digit: local processing. Never the LLM. An address word with no digit: the same, unless the message has a day or slot word and no house line ("I am near the office, come tomorrow"), which is masked and sent.
+2. A non-address cue from `vocabulary.yaml` (day, weekday or slot word, refusal, offer, abuse, question word, request for a person, payment or order word, thanks): mask as in step 6, then call the LLM.
 3. We asked for one address part: the whole text is that part.
 4. Otherwise `unclear`: the agent asks for the missing part again, locally.
 
@@ -45,7 +47,9 @@ The LLM receives the masked message, the reason code, the stage, the last questi
 
 ### Limits of redaction
 This lowers the risk of leakage. It does not remove it, and no document or demo may claim that it does.
-- A free-form address with no digit, no listed word and no house-number shape, sent in a case that is not about an address, reaches step 6 and the LLM.
+- A free-form address with no digit, no listed word, no house-number shape and no comma, sent in a case that is not about an address, reaches step 6 and the LLM.
+- A comma-separated address that also holds a cue word ("Sunrise Meadows, Old Mill, please come") reaches the LLM.
+- A landmark beside a day word, with no house line or pincode ("Kal Bhairav temple ke paas"), is read as not an address and reaches the LLM.
 - A customer's name or another person's name typed in free text is masked only if it is the stored name.
 - A phone number written in words is not detected.
 - In address mode, a message with no digit and no address word goes to the LLM when it holds a cue. An address written that way, such as "behind the Sunday market" with no listed word, would be sent.
@@ -60,7 +64,7 @@ class Understanding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     intent: Literal["reschedule","pay_online","refuse","deny_order","fix_address","yes","no",
                     "wants_offer","opt_out","abuse","off_topic","question","wants_human",
-                    "reports_fraud","payment_failed","unclear"]
+                    "reports_fraud","payment_failed","acknowledge","unclear"]
     day: Literal["today","tomorrow","day_after_tomorrow","in_3_days","later",
                  "mon","tue","wed","thu","fri","sat","sun","date","none"]
     day_of_month: int | None          # only with day="date"
@@ -89,6 +93,7 @@ Rules
 - opt_out only if the customer asks to stop receiving messages. "stop wasting my time" is abuse, not opt_out.
 - An insult together with a usable request: label the request and set abusive=true.
 - yes only if the customer accepts the last question unchanged. "Yes, but in the morning" is reschedule.
+- acknowledge: only thanks or agrees, and asks for nothing. If a confirmation is being asked, that is yes.
 - reports_fraud: the customer alleges fraud or a scam. Saying only that they did not order is deny_order.
 - payment_failed: an online payment was tried and failed, or money was taken without the order updating.
 - wants_offer: any request for a discount, refund, free delivery or compensation.

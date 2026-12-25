@@ -12,7 +12,8 @@ from app.agent.rules import Understanding
 
 SINGLE_FIELDS = ("line1", "landmark", "pincode")
 CONTROL_PHRASES = ("wants_human", "wants_offer", "refuse")
-NON_ADDRESS_CUES = ("days", "weekdays", "slots", "refuse", "wants_offer", "abuse", "question_words", "wants_human")
+TIMING = ("days", "weekdays", "slots")
+NON_ADDRESS_CUES = (*TIMING, "refuse", "wants_offer", "abuse", "question_words", "wants_human", "payment_words", "acknowledge")
 
 # 7 or more digits, however they are spaced: every phone number format, with or without +91.
 LONG_NUMBER = re.compile(r"(?:\(?\+\s*)?\d(?:[\s\-.()]*\d){6,}")
@@ -29,6 +30,7 @@ class Case:
     asked: str | None = None         # line1, landmark, pincode, or address for all three
     draft_action: str | None = None
     address_confirmed: bool = False
+    closed: bool = False
     customer_name: str | None = None
     line1: str | None = None         # the address on record
 
@@ -53,17 +55,40 @@ def prepare(text: str, case: Case) -> Prepared:
         return _local(text, "opt_out")
     for answer in ("yes", "no"):
         if is_phrase(text, phrases(answer)):
-            return _local(text, answer if case.pending else "unclear")
+            if case.pending:
+                return _local(text, answer)
+            return _local(text, "acknowledge" if case.closed and answer == "yes" else "unclear")
+    if is_phrase(text, phrases("acknowledge")):
+        return _local(text, "acknowledge")
+    if _is_calendar_date(text):
+        return Prepared(masked=mask(text, case))
     if case.collecting_address:
         return _while_collecting(text, case)
     if has_address_signal(text):
-        return _read_locally(text, case)
+        return Prepared(masked=mask(text, case)) if _is_about_timing(text) else _read_locally(text, case)
+    if "," in text and not has_phrase(text, phrases(*NON_ADDRESS_CUES)):
+        return _local(text, "unclear")  # may be an address written without any word we know: ask
     return Prepared(masked=mask(text, case))
 
 
+def _is_calendar_date(text: str) -> bool:
+    """A number beside a month name or date word, with nothing that looks like an address."""
+    if not re.search(r"\d", text) or has_address_signal(text):
+        return False
+    return has_phrase(text, phrases("months", "date_words"))
+
+
+def _is_about_timing(text: str) -> bool:
+    """A day or slot word, but no house line and no pincode: the message is not an address."""
+    parts = parse_address(text)
+    return has_phrase(text, phrases(*TIMING)) and not (parts.line1 or parts.pincode or parts.bad_pincode)
+
+
 def _while_collecting(text: str, case: Case) -> Prepared:
-    if re.search(r"\d", text) or has_phrase(text, phrases("address_words")):
+    if re.search(r"\d", text):  # digits never leave while an address is being collected
         return _read_locally(text, case)
+    if has_phrase(text, phrases("address_words")):
+        return Prepared(masked=mask(text, case)) if _is_about_timing(text) else _read_locally(text, case)
     if has_phrase(text, phrases(*NON_ADDRESS_CUES)):
         return Prepared(masked=mask(text, case))
     if case.asked in SINGLE_FIELDS:
