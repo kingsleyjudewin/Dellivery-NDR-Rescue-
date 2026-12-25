@@ -2,7 +2,7 @@
 
 Single source of truth for building the product. Read this file first.
 
-**Status, 25 Dec 2026:** greenfield. No application code exists. The database schema is tested on PostgreSQL 16. The TMS contract is documented but not yet tested live, so Gate 3 is open (see 11).
+**Status, 25 Dec 2026:** Phase 1 is built: foundation and pure decision logic, unit tested only. No TMS client, LLM client, eval endpoint, worker or console exists. The database schema is tested on PostgreSQL 16. The TMS contract is documented but not yet tested live, so Gate 3 is open (see 11).
 
 ## The system in one paragraph
 A failed delivery arrives from the TMS. The agent messages the customer in their language, works out what they want, repeats it back with a real date or address, and waits for a yes. Code then writes one change to the TMS, confirms it, and only then tells the customer. The NDR desk can see everything and take over at any time.

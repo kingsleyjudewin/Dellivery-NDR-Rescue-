@@ -37,21 +37,26 @@ Separate boundary tests use their own clocks. Gold labels were spot-checked, not
 **Report:** action accuracy per language, slot and date accuracy, address field accuracy, wrong writes, wrong opt-outs and wrong handoffs. **A wrong write counts more than a missed one.** Proposed targets: 95% action accuracy per language on the hard set, no wrong writes and no missed opt-outs. With 15 messages per language, one error is 7 points, so report counts beside percentages.
 
 ## Traceability
-DESIGNED means documented only. No application code exists.
+| Status | Meaning |
+|---|---|
+| DESIGNED | Documented only |
+| PARTIAL | Some of it is built and unit tested. The notes below say what is missing |
+| UNIT TESTED | The logic in the named Phase 1 module passes its tests. It is not wired to any endpoint, TMS or LLM |
+| VERIFIED | Proven against the live TMS. **Nothing has this status** |
 
 | ID | Requirement | Source | Design | Module | Test and pass condition | Status |
 |---|---|---|---|---|---|---|
 | R1 | Start endpoint | Prompt | 04 | api/eval.py | Exact schema; right opening for 5 reasons in 4 languages | DESIGNED |
 | R2 | Message endpoint | Prompt | 04 | api/eval.py | TMS state is correct as soon as the reply returns | DESIGNED |
-| R3 | Four languages | Prompt | 05 | agent/understand.py | 95% per language on the hard set | DESIGNED |
+| R3 | Four languages | Prompt | 05 | agent/understand.py | 95% per language on the hard set | PARTIAL |
 | R4a | No double booking if A2 holds | Brief | 07 | tms/writer.py | 100 lost responses, 100 single bookings | DESIGNED |
 | R4b | No double booking if A2 fails | Brief | 07 | tms/writer.py | Same, with a fake TMS that ignores keys | DESIGNED |
 | R5 | Rate limit and retry | TMS docs | 07 | tms/client.py | Never over 28 a minute; Retry-After obeyed | DESIGNED |
-| R6 | Valid dates | Brief | 06 | agent/dates.py | All 7 weekdays by all day words; `date_cases.jsonl`; midnight case | DESIGNED |
-| R7 | Pincode first | Transcript | 06 | agent/rules.py | No address write without a served result | DESIGNED |
-| R8 | Opt-out | Brief | 05, 06 | agent/rules.py, cases/store.py | One reply, case closed, silent afterwards; TMS updated, or retried while silent | DESIGNED |
-| R9 | No offers | Brief | 05 | agent/replies.py | No offer in any template or test reply | DESIGNED |
-| R10 | Privacy | Brief | 05 | agent/privacy.py | No test phone, address or pincode in any actual outbound LLM request body | DESIGNED |
+| R6 | Valid dates | Brief | 06 | agent/dates.py | All 7 weekdays by all day words; `date_cases.jsonl`; midnight case | UNIT TESTED |
+| R7 | Pincode first | Transcript | 06 | agent/rules.py | No address write without a served result | PARTIAL |
+| R8 | Opt-out | Brief | 05, 06 | agent/rules.py, cases/store.py | One reply, case closed, silent afterwards; TMS updated, or retried while silent | PARTIAL |
+| R9 | No offers | Brief | 05 | agent/replies.py | No offer in any template or test reply | UNIT TESTED |
+| R10 | Privacy | Brief | 05 | agent/privacy.py | No test phone, address or pincode in any actual outbound LLM request body | PARTIAL |
 | R11 | Takeover | Brief | 03, 06 | cases/store.py | 200 races through the app, no late reply | DESIGNED |
 | R12 | One reminder | Transcript | 06 | worker.py | Controlled clock: one reminder, then desk queue; the 21 gold cases | DESIGNED |
 | R13 | Missed webhook | Transcript | 07 | worker.py | Sweep finds the NDR | DESIGNED |
@@ -59,13 +64,28 @@ DESIGNED means documented only. No application code exists.
 | R15 | Timeline | Prompt | 02, 07 | cases/store.py | Lost response shows attempt, unknown, confirmed | DESIGNED |
 | R16 | Rescue count and cost | Transcript | 08 | metrics.py | Matches a hand count on 20 cases | DESIGNED |
 | R17 | Key kept secret | Prompt | 09 | crypto.py | Key absent from logs, responses and a database dump | DESIGNED |
-| R18 | Polite close | Transcript | 06 | agent/rules.py | "stop wasting my time" closes with no opt-out write | DESIGNED |
+| R18 | Polite close | Transcript | 06 | agent/rules.py | "stop wasting my time" closes with no opt-out write | PARTIAL |
 | R19 | Client note | Public track page | 11 | NOTE.md | One page: done, not done, conflicts, costs | NOT STARTED |
-| R21 | Reopening | Decision 25 Dec | 06 | agent/rules.py, cases/store.py | Old case unchanged; linked case only after a shipment check | DESIGNED |
-| R22 | Fraud and payment failure reach the desk | Decision 25 Dec | 05, 06 | agent/rules.py | Handoff with reason and audit event; no resolution attempted | DESIGNED |
+| R21 | Reopening | Decision 25 Dec | 06 | agent/rules.py, cases/store.py | Old case unchanged; linked case only after a shipment check | PARTIAL |
+| R22 | Fraud and payment failure reach the desk | Decision 25 Dec | 05, 06 | agent/rules.py | Handoff with reason and audit event; no resolution attempted | PARTIAL |
 | R20 | Marks and bonus items | Round 2 brief | | | Brief not supplied | BLOCKED |
 
-The database half of R4, R8, R11, R14 and R21 passes in `check_schema.py`. They stay DESIGNED until the application passes too.
+The database half of R4, R8, R11, R14 and R21 passes in `check_schema.py`. R4, R11 and R14 stay DESIGNED until the application passes too.
+
+### What Phase 1 covers
+| ID | Tested now | Still missing |
+|---|---|---|
+| R3 | Wording and recognised words exist in four languages | Understanding by LLM; accuracy not measured; native-speaker review |
+| R6 | `tests/test_dates.py` | Slot start times are assumption A5 |
+| R7 | Rules ask for a pincode check before any address write (`tests/test_rules.py`) | The pincode call |
+| R8 | Local detection, rules, database transaction | The transaction in the application, TMS sync and retries |
+| R9 | No offer word in any template (`tests/test_replies.py`) | Replies typed by desk staff are not checked |
+| R10 | Gate and masking (`tests/test_privacy.py`) | Outbound request bodies; redaction stays incomplete |
+| R18 | Rules and gate | A live conversation |
+| R21 | Rules and database link | Store, shipment check |
+| R22 | Rules return a handoff with its reason | Writing the audit event |
+
+The 300-conversation run is a **rules test**: meanings are built by hand from the gold labels, so it says nothing about AI accuracy. It covers 279; the 21 with no reply need the worker.
 
 ## Known limitations
 - Redaction is incomplete; see "Limits of redaction" in 05. Outbound request payloads are not yet tested, because no LLM client exists.
