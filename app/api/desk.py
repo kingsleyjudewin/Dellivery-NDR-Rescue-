@@ -1,0 +1,218 @@
+"""The console's API (04). Access, validation and shaping only: the work is in cases/desk.py."""
+import base64
+import hmac
+import json
+import time
+from datetime import date, datetime
+from typing import Literal
+
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field
+
+from app import logs, metrics
+from app.api import links
+from app.api.common import Refused, limit, read_body
+from app.cases import desk as desk_actions
+from app.cases import store
+
+router = APIRouter(prefix="/api/desk")
+
+COOKIE = "desk"
+VIEWS = ("needs_you", "waiting", "rescued", "closed")
+
+
+class Login(BaseModel):
+    operator: str = Field(min_length=1, max_length=40, pattern=r"^[^|:\x00-\x1f]+$")
+    password: str = Field(min_length=1, max_length=200)
+
+
+class Text(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class Note(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
+
+
+class Action(BaseModel):
+    action: Literal["reattempt", "address", "prepaid", "rto", "opt_out"]
+    date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    slot: Literal["morning", "afternoon", "evening"] | None = None
+    line1: str | None = Field(None, max_length=200)
+    landmark: str | None = Field(None, max_length=100)
+    city: str | None = Field(None, max_length=60)
+    pincode: str | None = Field(None, pattern=r"^[1-9][0-9]{5}$")
+
+
+def _settings(request: Request):
+    settings = request.app.state.settings
+    if not settings.desk_enabled or request.app.state.desk is None:
+        raise Refused(404, "not_found", "Not found.")
+    return settings
+
+
+def _operator(request: Request) -> str:
+    settings = _settings(request)
+    name = links.read(settings.cookie_secret, "desk", request.cookies.get(COOKIE, ""))
+    if not name:
+        raise Refused(401, "not_signed_in", "Sign in to use the desk.")
+    return name
+
+
+@router.post("/login")
+async def login(request: Request, response: Response):
+    settings = _settings(request)
+    await limit(request, request.app.state.logins)
+    body = await read_body(request, Login)
+    if not hmac.compare_digest(body.password.encode(), settings.desk_password.encode()):
+        raise Refused(401, "wrong_password", "Wrong password.")
+    operator = body.operator.strip()
+    token = links.make(settings.cookie_secret, "desk", operator, int(time.time()) + links.DESK_HOURS * 3600)
+    response.set_cookie(COOKIE, token, max_age=links.DESK_HOURS * 3600, httponly=True, samesite="strict",
+                        secure=request.url.scheme == "https", path="/api/desk")
+    return {"operator": operator}
+
+
+def _row(row: dict) -> dict:
+    keys = ("awb", "brand", "reason", "language", "stage", "owner", "operator", "handoff_reason", "outcome",
+            "write_status", "attempt_no")
+    return {"id": str(row["id"]), **{k: row[k] for k in keys}, "last_activity": row["last_activity"].isoformat()}
+
+
+def _cursor(row: dict) -> str:
+    values = [row["attempt_order"], row["created_at"].isoformat(), str(row["id"])]
+    return base64.urlsafe_b64encode(json.dumps(values).encode()).decode()
+
+
+def _day(value: str | None) -> date | None:
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        raise Refused(422, "invalid_request", "Dates look like 2026-12-25.") from None
+
+
+def _after(value: str | None) -> tuple | None:
+    if not value:
+        return None
+    try:
+        order, created, case_id = json.loads(base64.urlsafe_b64decode(value))
+        return int(order), datetime.fromisoformat(created), str(case_id)
+    except (ValueError, TypeError):
+        raise Refused(422, "invalid_request", "Unknown page.") from None
+
+
+@router.get("/cases")
+async def cases(request: Request, view: str | None = None, awb: str | None = None, reason: str | None = None,
+                language: str | None = None, brand: str | None = None, after: str | None = None):
+    _operator(request)
+    if view and view not in VIEWS:
+        raise Refused(422, "invalid_request", "Unknown view.")
+    state = request.app.state
+    rows = await store.desk_rows(
+        state.pool, state.desk.tenant, view=view, awb=awb, reason=reason, language=language, brand=brand,
+        since=_day(request.query_params.get("from")), until=_day(request.query_params.get("to")), after=_after(after))
+    return {"cases": [_row(r) for r in rows], "next": _cursor(rows[-1]) if len(rows) == 50 else None}
+
+
+async def _find(request: Request, case_id: str) -> dict:
+    row = await request.app.state.desk.row(case_id)
+    if row is None:
+        raise Refused(404, "case_not_found", "No such case.")
+    return row
+
+
+def _message(m: dict) -> dict:
+    out = {"sender": m["sender"], "text": m["body"], "at": m["created_at"].isoformat()}
+    if m.get("understanding"):
+        out["understood"] = {k: m["understanding"].get(k) for k in ("intent", "day", "slot", "path")}
+    if m.get("template") in ("unclear", "to_desk"):
+        out["note"] = "Asked again" if m["template"] == "unclear" else "Sent to desk"
+    return out
+
+
+def _summary(write: dict) -> str:
+    body, action = write["body"], write["action"]
+    detail = {"reattempt": f"Re-attempt {body.get('date', '')} {body.get('slot', '')}",
+              "address": f"Address change, pincode {body.get('pincode', '')}", "prepaid": "Switch to online payment",
+              "rto": "Return to sender", "opt_out": "Stop messages"}[action]
+    by = write["confirmed_by"]
+    return detail + (" (replaced)" if write["replaced_at"] else "") + ("" if by == "customer" else f", by {by.split(':')[1]}")
+
+
+def _write(write: dict) -> dict:
+    return {"id": str(write["id"]), "action": write["action"], "status": write["status"],
+            "attempts": write["attempts"], "summary": _summary(write)}
+
+
+@router.get("/cases/{case_id}")
+async def case(case_id: str, request: Request):
+    _operator(request)
+    state, settings = request.app.state, request.app.state.settings
+    row = await _find(request, case_id)
+    full = await store.newest(state.pool, row["id"])
+    pii = state.service.crypto.decrypt(full["pii_enc"]) if full["pii_enc"] else {}
+    writes, events = await store.history(state.pool, row["id"])
+    draft = {k: v for k, v in full["draft"].items() if k in ("action", "date", "slot", "line1", "landmark", "pincode") and v}
+    shipment = await state.desk.shipment(row["awb"]) | {
+        "customer": pii.get("name"), "phone": pii.get("phone"), "city": full["city"], "item": full["item_name"],
+        "cod_amount": None if full["cod_amount"] is None else float(full["cod_amount"])}
+    return _row(row) | {
+        "previous_case_id": row["previous_case_id"] and str(row["previous_case_id"]),
+        "messages": [_message(m) for m in await store.conversation(state.pool, row["id"])],
+        "writes": [_write(w) for w in writes],
+        "events": [{"type": e["type"], "actor": e["actor"], "detail": e["detail"], "at": e["created_at"].isoformat()}
+                   for e in events],
+        "draft": draft, "shipment": shipment,
+        "opted_out": await store.is_opted_out(state.pool, full),
+        "chat_path": "/c/" + links.make(settings.cookie_secret, "chat", str(row["id"])),
+    }
+
+
+async def _change(request: Request, case_id: str, model, change):
+    """Sign in, find, read the body, do it. A refusal from the desk rules is a 409."""
+    operator = _operator(request)
+    row = await _find(request, case_id)
+    body = await read_body(request, model) if model else None
+    try:
+        return row, operator, await change(request.app.state.desk, row, operator, body)
+    except desk_actions.Refused as refused:
+        raise Refused(409, "not_allowed", str(refused)) from None
+
+
+@router.post("/cases/{case_id}/takeover")
+async def takeover(case_id: str, request: Request):
+    await _change(request, case_id, None, lambda desk, row, who, _: desk.take_over(row, who))
+    return _row(await _find(request, case_id))
+
+
+@router.post("/cases/{case_id}/messages")
+async def message(case_id: str, request: Request):
+    _, _, saved = await _change(request, case_id, Text, lambda desk, row, who, body: desk.reply(row, who, body.text))
+    return _message(saved)
+
+
+@router.post("/cases/{case_id}/actions")
+async def action(case_id: str, request: Request):
+    _, _, write = await _change(request, case_id, Action, lambda desk, row, who, body: desk.act(
+        row, who, body.action, body.model_dump(exclude={"action"})))
+    return _write(write)
+
+
+@router.post("/cases/{case_id}/handback")
+async def handback(case_id: str, request: Request):
+    await _change(request, case_id, None, lambda desk, row, who, _: desk.hand_back(row, who))
+    return _row(await _find(request, case_id))
+
+
+@router.post("/cases/{case_id}/close")
+async def close(case_id: str, request: Request):
+    await _change(request, case_id, Note, lambda desk, row, who, body: desk.close(row, who, logs.redact(body.note)))
+    return _row(await _find(request, case_id))
+
+
+@router.get("/metrics")
+async def metric_summary(request: Request, brand: str | None = None):
+    _operator(request)
+    state = request.app.state
+    return await metrics.summary(state.pool, state.desk.tenant, state.service.now(),
+                                 _day(request.query_params.get("from")), _day(request.query_params.get("to")), brand)

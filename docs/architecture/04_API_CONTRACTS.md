@@ -51,4 +51,6 @@ Runs `handle_message`. A closed conversation's id keeps working: it is handled b
 | POST /api/desk/cases/{id}/close | Cookie, owner | Closes with a note |
 | GET /api/desk/metrics | Cookie | Metrics in 08 |
 
+The case detail also returns `opted_out` and `chat_path`, the customer's signed chat link. The desk shows only the desk tenant's cases. Login is limited to 10 tries a minute per address.
+
 Errors are `{"error": {"code", "message", "request_id"}}`. They never contain a key, phone number, address or stack trace. There is no version prefix: the console ships with the API, and the evaluation paths are fixed.

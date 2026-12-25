@@ -697,6 +697,12 @@ components:
         at:
           type: string
           format: date-time
+        understood:
+          type: object
+          description: Desk only, on customer messages. intent, day, slot and which path read it.
+        note:
+          type: string
+          description: Desk only. "Asked again" or "Sent to desk".
     Action:
       type: object
       required:

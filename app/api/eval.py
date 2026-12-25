@@ -3,21 +3,17 @@
 The body is read by hand so that no error ever repeats what was sent, which may be a TMS key.
 """
 import hashlib
-import time
-from uuid import uuid4
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from app import logs
+from app.api.common import Refused, limit, read_body
 from app.cases import store
 from app.cases.service import NotFound, deadline_in
 from app.tms.client import TmsKeyRefused, TmsUnavailable
 
 router = APIRouter(prefix="/api/eval")
-
-MAX_BODY_BYTES = 16 * 1024
 
 
 class Start(BaseModel):
@@ -29,31 +25,11 @@ class Message(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
-class Refused(Exception):
-    def __init__(self, status: int, code: str, message: str):
-        self.status, self.code, self.message = status, code, message
-
-
-def error_response(status: int, code: str, message: str) -> JSONResponse:
-    body = {"error": {"code": code, "message": message, "request_id": uuid4().hex}}
-    return JSONResponse(body, status_code=status)
-
-
 async def _read(request: Request, model: type[BaseModel]):
     if not request.app.state.settings.eval_enabled:
         raise Refused(404, "not_found", "Not found.")
-    address = request.client.host if request.client else "unknown"
-    if not await request.app.state.visitors.acquire(address, time.monotonic()):
-        raise Refused(429, "rate_limited", "Too many requests. Try again shortly.")
-    body = b""
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > MAX_BODY_BYTES:
-            raise Refused(422, "too_large", "The request body is too large.")
-    try:
-        return model.model_validate_json(body)
-    except ValidationError:
-        raise Refused(422, "invalid_request", "The request body is not valid.") from None
+    await limit(request, request.app.state.visitors)
+    return await read_body(request, model)
 
 
 def _replies(texts: list[str]) -> list[dict]:

@@ -98,7 +98,7 @@ class Service:
         message_id = await store.save_customer_message(self.pool, case, text, client_id)
         quick = privacy.prepare(text, privacy.Case(case["reason_code"])).understanding
         if quick and quick.intent == "opt_out":
-            return await self._opt_out(case, message_id, deadline)  # no lease: STOP never waits
+            return await self.opt_out(case, message_id, deadline)  # no lease: STOP never waits
         first = await store.first_in_chain(self.pool, case["id"])
         token = await store.lease(self.pool, first, deadline)
         if token is None:
@@ -125,7 +125,7 @@ class Service:
             await store.set_language(self.pool, case["id"], understanding.language)
             case["language"] = understanding.language
         if understanding.intent == "opt_out":
-            return await self._opt_out(case, message_id, deadline)
+            return await self.opt_out(case, message_id, deadline)
         case, decision, tms_failed = await self._decide(case, understanding, prepared.address, deadline)
         return await self._carry_out(case, message_id, decision, tms_failed, deadline)
 
@@ -247,7 +247,7 @@ class Service:
                                         draft=draft, handoff=handoff)
         return [body for _, body in messages] if sent else []
 
-    async def _opt_out(self, case, message_id, deadline) -> list[str]:
+    async def opt_out(self, case, message_id, deadline) -> list[str]:
         confirmation = replies.render("done_opt_out", case["language"])
         write_id = await store.opt_out(self.pool, case, message_id, confirmation)
         if write_id is None:  # already opted out: no second reply

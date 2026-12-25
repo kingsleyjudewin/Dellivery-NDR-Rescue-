@@ -431,7 +431,118 @@ async def hand_back(pool, case_id, operator: str) -> bool:
             return False
         if now["stage"] != "awaiting_customer":
             assert await advance(conn, case_id, now["stage"], "awaiting_customer", now["version"])
-        await conn.execute("UPDATE cases SET owner='agent', operator=NULL, handoff_reason=NULL, version=version+1"
-                           " WHERE id=%s", (case_id,))
+        await conn.execute("UPDATE cases SET owner='agent', operator=NULL, handoff_reason=NULL, version=version+1,"
+                           " next_action_at=now() + make_interval(mins => %s) WHERE id=%s", (REMINDER_MINUTES, case_id))
         await record(conn, case_id, "handed_back", actor=f"operator:{operator}")
     return True
+
+
+async def operator_message(pool, case_id, operator: str, text: str) -> dict | None:
+    """Saved only if this operator owns the case and the customer has not opted out."""
+    async with pool.connection() as conn, conn.transaction():
+        case = await _one(conn, CASE + " WHERE c.id=%s FOR UPDATE OF c", (case_id,))
+        if case["operator"] != operator or await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"]):
+            return None
+        row = await _one(conn, "INSERT INTO messages(case_id, sender, body) VALUES (%s,'operator',%s)"
+                               " RETURNING sender, body, created_at", (case_id, text))
+        await record(conn, case_id, "operator_replied", actor=f"operator:{operator}")
+    return row
+
+
+async def operator_write(pool, case_id, operator: str, action: str, body: dict):
+    """Save a desk action. The conversation stage is left as it is. None if not the owner or opted out."""
+    async with pool.connection() as conn, conn.transaction():
+        case = await _one(conn, CASE + " WHERE c.id=%s FOR UPDATE OF c", (case_id,))
+        if case["operator"] != operator or case["stage"] == "closed" \
+                or await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"]):
+            return None
+        number = (await _one(conn, "UPDATE cases SET decision_no=decision_no+1 WHERE id=%s RETURNING decision_no",
+                             (case_id,)))["decision_no"]
+        return await create_write(conn, tenant_id=case["tenant_id"], case_id=case["id"], ndr_id=case["ndr_id"],
+                                  awb=case["awb"], action=action, body=body, decision_no=number,
+                                  confirmed_by=f"operator:{operator}")
+
+
+async def desk_close(pool, case_id, operator: str, note: str) -> bool:
+    """The outcome is what was actually booked, if anything was."""
+    async with pool.connection() as conn, conn.transaction():
+        case = await _one(conn, "SELECT stage, version, operator FROM cases WHERE id=%s FOR UPDATE", (case_id,))
+        if case["operator"] != operator or case["stage"] == "closed":
+            return False
+        write = await _one(conn, "SELECT action FROM tms_writes WHERE case_id=%s AND action IN ('reattempt','address','prepaid','rto')"
+                                 " AND status IN ('acknowledged','verified') AND replaced_at IS NULL ORDER BY created_at DESC LIMIT 1",
+                           (case_id,))
+        outcome = write["action"] if write else "closed_by_desk"
+        assert await advance(conn, case_id, case["stage"], "closed", case["version"], outcome)
+        await record(conn, case_id, "closed", {"outcome": outcome, "note": note}, actor=f"operator:{operator}")
+    return True
+
+
+# ---- what the desk reads ----
+
+ROW = """SELECT c.id, c.awb, n.brand, n.reason_code AS reason, c.language, c.stage, c.owner, c.operator,
+    c.handoff_reason, c.outcome, n.attempt_no, c.created_at, c.tenant_id, c.previous_case_id,
+    greatest(c.created_at, c.contacted_at, c.last_customer_at, c.closed_at) AS last_activity,
+    (SELECT status FROM tms_writes w WHERE w.case_id=c.id ORDER BY w.created_at DESC LIMIT 1) AS write_status,
+    coalesce(n.attempt_no, 0) AS attempt_order
+  FROM cases c JOIN ndrs n USING (tenant_id, ndr_id)"""
+LATEST = " AND NOT EXISTS (SELECT 1 FROM cases child WHERE child.previous_case_id = c.id)"
+VIEWS = {
+    "needs_you": " AND ((c.stage <> 'closed' AND c.owner='human') OR EXISTS (SELECT 1 FROM tms_writes w"
+                 " WHERE w.case_id=c.id AND w.status='manual_review'))",
+    "waiting": " AND c.stage <> 'closed' AND c.owner='agent'",
+    "rescued": " AND (SELECT w.status FROM tms_writes w WHERE w.tenant_id=c.tenant_id AND w.ndr_id=c.ndr_id AND w.action IN"
+               " ('reattempt','address','prepaid') AND w.replaced_at IS NULL ORDER BY w.created_at DESC LIMIT 1)"
+               " IN ('acknowledged','verified')",
+    "closed": " AND c.stage='closed'",
+}
+
+
+async def desk_rows(pool, tenant_id: str, *, view=None, awb=None, reason=None, language=None, brand=None,
+                    since=None, until=None, after: tuple | None = None, limit=50) -> list[dict]:
+    """One row per NDR (its latest case): second attempts first, then oldest."""
+    sql, args = ROW + " WHERE c.tenant_id=%s" + LATEST + VIEWS.get(view, ""), [tenant_id]
+    for condition, value in (("c.awb ILIKE %s", awb and f"%{awb}%"), ("n.reason_code = %s", reason),
+                             ("c.language = %s", language), ("lower(n.brand) = lower(%s)", brand),
+                             ("(n.attempted_at AT TIME ZONE 'Asia/Kolkata')::date >= %s", since),
+                             ("(n.attempted_at AT TIME ZONE 'Asia/Kolkata')::date <= %s", until)):
+        if value:
+            sql, args = f"{sql} AND {condition}", [*args, value]
+    if after:  # keyset paging on the same order
+        sql += " AND (-coalesce(n.attempt_no, 0), c.created_at, c.id) > (%s, %s::timestamptz, %s::uuid)"
+        args += [-after[0], after[1], after[2]]
+    sql += " ORDER BY coalesce(n.attempt_no, 0) DESC, c.created_at, c.id LIMIT %s"
+    async with pool.connection() as conn:
+        return await _all(conn, sql, [*args, limit])
+
+
+async def desk_row(pool, tenant_id: str, case_id) -> dict | None:
+    async with pool.connection() as conn:
+        return await _one(conn, ROW + " WHERE c.tenant_id=%s AND c.id=%s", (tenant_id, case_id))
+
+
+async def conversation(pool, case_id) -> list[dict]:
+    """Every message of the chain the case belongs to, oldest first."""
+    async with pool.connection() as conn:
+        return await _all(conn, "SELECT m.sender, m.body, m.created_at, m.understanding, m.template FROM messages m"
+                                " JOIN cases c ON c.id=m.case_id JOIN cases this ON this.tenant_id=c.tenant_id"
+                                " AND this.ndr_id=c.ndr_id WHERE this.id=%s ORDER BY m.id", (case_id,))
+
+
+async def history(pool, case_id) -> tuple[list[dict], list[dict]]:
+    """The writes and events of the chain."""
+    chain = ("(SELECT c.id FROM cases c JOIN cases this ON this.tenant_id=c.tenant_id AND this.ndr_id=c.ndr_id"
+             " WHERE this.id=%s)")
+    async with pool.connection() as conn:
+        writes = await _all(conn, f"SELECT id, action, status, attempts, body, confirmed_by, last_error, replaced_at"
+                                  f" FROM tms_writes WHERE case_id IN {chain} ORDER BY created_at", (case_id,))
+        events = await _all(conn, f"SELECT type, actor, detail, created_at FROM events WHERE case_id IN {chain} ORDER BY id",
+                            (case_id,))
+    return writes, events
+
+
+async def write_row(pool, write_id) -> dict:
+    async with pool.connection() as conn:
+        return await _one(conn, "SELECT id, action, status, attempts, body, confirmed_by, last_error, replaced_at"
+                                " FROM tms_writes WHERE id=%s", (write_id,))
+

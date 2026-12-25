@@ -12,6 +12,7 @@
 | Module | Owns | Public functions | Must not |
 |---|---|---|---|
 | `api/eval.py`, `chat.py`, `desk.py`, `hooks.py` | HTTP, validation, access | Routes | Contain business rules |
+| `cases/desk.py` | What an operator may do | `take_over`, `reply`, `act`, `hand_back`, `close` | Hold SQL |
 | `cases/service.py` | The order of steps for a message, carrying out `decide`'s actions | `start_case`, `handle_message`, `take_over`, `hand_back` | Hold rules or SQL |
 | `cases/store.py` | All case SQL, stage changes, leases, events | `lease`, `advance`, `send_guarded`, `record` | Call the network |
 | `agent/privacy.py` | What may leave the server | `prepare(text, case)` | Let unmasked text through |

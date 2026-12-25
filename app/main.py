@@ -13,8 +13,12 @@ from app import logs
 from app.agent import replies  # noqa: F401  (loading checks the wording, so bad wording stops startup)
 from app.agent import understand
 from app.agent.dates import IST
+from app.api import chat as chat_api
+from app.api import desk as desk_api
 from app.api import eval as eval_api
+from app.api.common import Refused, error_response
 from app.cases import store
+from app.cases.desk import Desk
 from app.cases.service import Service
 from app.config import Settings, load_settings
 from app.crypto import Crypto
@@ -25,6 +29,7 @@ from app.tms.writer import Writer
 from app.worker import Worker
 
 REQUESTS_PER_MINUTE = 60  # per caller of the evaluation endpoints
+LOGINS_PER_MINUTE = 10  # slows password guessing
 
 
 def build_service(settings: Settings, pool, tms_http: httpx.AsyncClient, llm_http: httpx.AsyncClient) -> Service:
@@ -73,9 +78,12 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.pool, app.state.settings = pool, settings
                 app.state.service = build_service(settings, pool, tms_http, llm_http)
                 app.state.visitors = Limiter(limit=REQUESTS_PER_MINUTE)
-                app.state.worker, task = None, None
+                app.state.logins = Limiter(limit=LOGINS_PER_MINUTE)
+                app.state.chatters = Limiter(limit=REQUESTS_PER_MINUTE)
+                app.state.worker, app.state.desk, task = None, None, None
                 if settings.tms_api_key:
                     await store.desk_tenant(pool, key_hash(settings.tms_api_key))
+                    app.state.desk = Desk(app.state.service, key_hash(settings.tms_api_key))
                 if settings.worker_enabled:
                     app.state.worker = Worker(app.state.service, settings, key_hash(settings.tms_api_key),
                                               app.state.service.now)
@@ -90,19 +98,20 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
             await pool.close()
 
     app = FastAPI(title="Dellivery Rescue", lifespan=lifespan)
-    app.include_router(eval_api.router)
+    for router in (eval_api.router, desk_api.router, chat_api.router):
+        app.include_router(router)
 
-    @app.exception_handler(eval_api.Refused)
-    async def refused(_request: Request, error: eval_api.Refused):
-        return eval_api.error_response(error.status, error.code, error.message)
+    @app.exception_handler(Refused)
+    async def refused(_request: Request, error: Refused):
+        return error_response(error.status, error.code, error.message)
 
     @app.exception_handler(psycopg.OperationalError)
     async def database_down(_request: Request, _error):
-        return eval_api.error_response(503, "database_unavailable", "The database is not reachable.")
+        return error_response(503, "database_unavailable", "The database is not reachable.")
 
     @app.exception_handler(Exception)
     async def failed(_request: Request, _error):
-        return eval_api.error_response(500, "internal", "Something went wrong.")
+        return error_response(500, "internal", "Something went wrong.")
 
     @app.get("/healthz")
     async def healthz(request: Request):
@@ -110,7 +119,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
             async with request.app.state.pool.connection(timeout=3) as conn:
                 await conn.execute("SELECT 1")
         except psycopg.Error:
-            return eval_api.error_response(503, "database_unavailable", "The database is not reachable.")
+            return error_response(503, "database_unavailable", "The database is not reachable.")
         worker = request.app.state.worker
         return {"ok": True, "worker_last_run": worker and worker.last_run and worker.last_run.isoformat()}
 
