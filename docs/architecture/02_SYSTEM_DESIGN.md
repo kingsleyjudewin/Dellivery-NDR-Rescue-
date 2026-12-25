@@ -16,6 +16,7 @@
 | `cases/store.py` | All case SQL, stage changes, leases, events | `lease`, `advance`, `send_guarded`, `record` | Call the network |
 | `agent/privacy.py` | What may leave the server | `prepare(text, case)` | Let unmasked text through |
 | `agent/understand.py` | The LLM call | `understand(masked, context)` | Read the database |
+| `agent/backup.py` | Word matching when the LLM fails | `recognise(text, confirming)` | Guess between two meanings |
 | `agent/address.py`, `dates.py` | Parsing and validation | `parse_address`, `resolve_date` | Do I/O |
 | `agent/rules.py` | Every business decision and draft patching | `decide(understanding, context)` | Do I/O. It is a pure function |
 | `agent/replies.py` | Approved wording | `render(template, language, params)` | Accept free text from the LLM |

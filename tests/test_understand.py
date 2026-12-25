@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from datetime import datetime
 from functools import partial
 from itertools import product
@@ -45,7 +46,8 @@ def ask(url, replies, masked="please come tomorrow evening", timeout=6.0, sent=N
         async with database(url) as pool, httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
             call = partial(u.call_model, http, "secret-llm-key", "test-model")
             result = await u.understand(pool, call, "test-model", masked=masked,
-                                        reason_code="CUSTOMER_NOT_REACHABLE", timeout=timeout)
+                                        reason_code="CUSTOMER_NOT_REACHABLE",
+                                        timeouts=(timeout, timeout))
             rows = await query(pool, "SELECT ok, error, input_tokens, output_tokens, latency_ms, masked_input,"
                                      " prompt_version FROM llm_calls ORDER BY id")
             return result, rows
@@ -83,6 +85,43 @@ def test_two_failures_mean_unclear(empty_database, reply, error):
 def test_an_injected_answer_outside_the_schema_is_thrown_away(empty_database, hostile):
     result, _ = ask(empty_database, [gemini(json.dumps(hostile))] * 2)
     assert result == u.UNCLEAR
+
+
+def test_the_limits_are_8_then_15_seconds_inside_the_deadline():
+    assert u.TIMEOUTS == (8.0, 15.0)
+
+
+def rate_limited(seconds):
+    return {"error": {"code": 429, "details": [{"retryDelay": f"{seconds}s"}]}}
+
+
+@pytest.mark.parametrize("delay, budget, calls, waited", [(3, 30, 2, [3.0]), (46, 30, 1, []), (0, 30, 2, [])])
+def test_a_429_waits_as_told_only_if_the_budget_allows(empty_database, delay, budget, calls, waited):
+    slept, sent = [], []
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(429, json=rate_limited(delay))
+
+    async def sleep(seconds):
+        slept.append(seconds)
+
+    async def go():
+        async with database(empty_database) as pool, httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            call = partial(u.call_model, http, "k", "m")
+            return await u.understand(pool, call, "m", masked="hello", reason_code="CUSTOMER_NOT_REACHABLE",
+                                      deadline=time.monotonic() + budget, sleep=sleep)
+
+    assert asyncio.run(go()) == u.UNCLEAR
+    assert (len(sent), slept) == (calls, waited)
+
+
+def test_no_call_is_made_once_the_budget_is_gone(empty_database):
+    async def go():
+        async with database(empty_database) as pool:
+            return await u.understand(pool, None, "m", masked="hi", reason_code="X", deadline=time.monotonic() - 1)
+
+    assert asyncio.run(go()) == u.UNCLEAR
 
 
 def test_the_message_cannot_leave_its_tag():

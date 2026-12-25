@@ -76,7 +76,7 @@ class Understanding(BaseModel):
 Local results use the same type. It carries no address, pincode or validation fields: parsed address parts go into the recovery draft, and `rules.decide` reads them from its `DecisionContext` (06).
 
 - An invalid result is retried once, then becomes `unclear`.
-- Timeout: 6 seconds per try. Temperature 0. Output limit 200 tokens.
+- Timeout: 8 seconds for the first try and 15 for the second, both cut short by the request's deadline (4 seconds are kept for the TMS). On 429 the second try waits as long as the provider says, if that fits the deadline. Temperature 0. Output limit 200 tokens.
 - There is no confidence field. When the message fits two intents, the model must return `unclear`, and the agent asks one short question. After two in a row, the desk gets the case.
 
 ## Prompt v1
@@ -132,6 +132,9 @@ Customer questions are answered from facts read from the TMS only:
 The courier's free-text remark is never shown.
 
 ## Provider
-`understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. A provider failure is treated like invalid output: one retry, then `unclear`, so the customer is asked again and the desk gets the case after two in a row. Opt-out, plain yes or no and address flows work without the provider.
+`understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. Opt-out, plain yes or no and address flows work without the provider.
+
+### When the model fails
+Only after both tries fail (or return invalid output), `agent/backup.py` matches the masked text against `vocabulary.yaml`: day and slot, pay online, refuse, not ordered, offer, abuse, asking for a person, and yes or no while a confirmation is pending. It returns `unclear` if two meanings fit, if the message holds a question word, or if a negation sits beside a day or a payment. Its result goes through the same rules, so no write happens without the customer's yes. `messages.understanding.path` records `rules`, `llm` or `backup`. Its accuracy is measured separately (`eval_ai.py --backup-only`). Two `unclear` in a row still reach the desk.
 
 **First choice: Gemini 3.1 Flash-Lite.** For the hackathon the free tier is accepted (decision of 25 December 2026). It may use content to improve Google's products and allows 15 requests a minute, so **move to the paid tier before any real customer data is sent**. Move to Gemini 3.8 Flash only if the test set shows a real gain.

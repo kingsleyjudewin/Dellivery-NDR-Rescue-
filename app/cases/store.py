@@ -90,14 +90,27 @@ async def outcome_repeated(pool, case) -> bool:
                           (case["id"], case["closed_at"])) is not None
 
 
-async def opted_out(conn, tenant_id, phone_hash) -> bool:
+async def suppression(conn, tenant_id: str, awb: str, phone_hash: str) -> tuple[str, str, str]:
+    """What a STOP silences: (key stored in opt_outs, ndrs column, its value).
+
+    A desk tenant blocks the phone number: it identifies the customer. An eval tenant blocks only the AWB,
+    because every test NDR the sandbox creates carries the same number, so there it identifies nobody.
+    """
+    tenant = await _one(conn, "SELECT label FROM tenants WHERE id=%s", (tenant_id,))
+    if tenant["label"] == "eval":
+        return f"awb:{awb}", "awb", awb
+    return phone_hash, "phone_hash", phone_hash
+
+
+async def opted_out(conn, tenant_id: str, awb: str, phone_hash: str) -> bool:
+    key, _, _ = await suppression(conn, tenant_id, awb, phone_hash)
     return await _one(conn, "SELECT 1 AS x FROM opt_outs WHERE tenant_id=%s AND phone_hash=%s",
-                      (tenant_id, phone_hash)) is not None
+                      (tenant_id, key)) is not None
 
 
 async def is_opted_out(pool, case) -> bool:
     async with pool.connection() as conn:
-        return await opted_out(conn, case["tenant_id"], case["phone_hash"])
+        return await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"])
 
 
 # ---- the customer's message ----
@@ -130,7 +143,7 @@ async def answered(pool, message_id: int) -> list[str] | None:
 async def save_understanding(pool, case_id, message_id: int, understanding: dict) -> None:
     async with pool.connection() as conn, conn.transaction():
         await conn.execute("UPDATE messages SET understanding=%s WHERE id=%s", (Jsonb(understanding), message_id))
-        await record(conn, case_id, "understood", {k: understanding[k] for k in ("intent", "day", "slot", "language")})
+        await record(conn, case_id, "understood", {k: understanding[k] for k in ("intent", "day", "slot", "language", "path")})
 
 
 async def set_language(pool, case_id, language: str) -> None:
@@ -196,7 +209,7 @@ async def send_guarded(pool, case, message_id, messages, *, stage, outcome=None,
     async with pool.connection() as conn, conn.transaction():
         now = await _one(conn, "SELECT stage, owner, version FROM cases WHERE id=%s FOR UPDATE", (case["id"],))
         if now["version"] != case["version"] or now["owner"] != "agent" \
-                or await opted_out(conn, case["tenant_id"], case["phone_hash"]):
+                or await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"]):
             await record(conn, case["id"], "reply_dropped")
             return False
         await add_messages(conn, case["id"], messages, message_id)
@@ -225,7 +238,7 @@ async def begin_write(pool, case, *, action: str, body: dict, draft: dict):
     async with pool.connection() as conn, conn.transaction():
         now = await _one(conn, "SELECT stage, owner, version, decision_no FROM cases WHERE id=%s FOR UPDATE", (case["id"],))
         if now["version"] != case["version"] or now["owner"] != "agent" \
-                or await opted_out(conn, case["tenant_id"], case["phone_hash"]):
+                or await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"]):
             await record(conn, case["id"], "reply_dropped")
             return None
         number = now["decision_no"] + 1
@@ -241,13 +254,14 @@ async def begin_write(pool, case, *, action: str, body: dict, draft: dict):
 async def opt_out(pool, case, message_id: int, confirmation: str):
     """STOP, in one local transaction (06). Returns the outbox write id, or None if already opted out."""
     async with pool.connection() as conn, conn.transaction():
+        key, column, value = await suppression(conn, case["tenant_id"], case["awb"], case["phone_hash"])
         first = await _one(conn, "INSERT INTO opt_outs(tenant_id, phone_hash) VALUES (%s,%s) ON CONFLICT DO NOTHING"
-                                 " RETURNING 1 AS x", (case["tenant_id"], case["phone_hash"]))
+                                 " RETURNING 1 AS x", (case["tenant_id"], key))
         if not first:
             return None
         open_cases = await _all(conn, "SELECT c.id, c.stage, c.version FROM cases c JOIN ndrs n USING (tenant_id, ndr_id)"
-                                      " WHERE c.tenant_id=%s AND n.phone_hash=%s AND c.stage <> 'closed' FOR UPDATE OF c",
-                                (case["tenant_id"], case["phone_hash"]))
+                                      f" WHERE c.tenant_id=%s AND n.{column}=%s AND c.stage <> 'closed' FOR UPDATE OF c",
+                                (case["tenant_id"], value))
         for other in open_cases:
             assert await advance(conn, other["id"], other["stage"], "closed", other["version"], "opted_out")
             await record(conn, other["id"], "opted_out", actor="customer")
@@ -278,7 +292,7 @@ async def open_linked(pool, previous: dict) -> dict:
 async def linked_to_desk(pool, previous: dict, message_id: int, messages, reason: str) -> None:
     """After a closed case: a case in the desk queue, and the customer is told once."""
     async with pool.connection() as conn, conn.transaction():
-        if await opted_out(conn, previous["tenant_id"], previous["phone_hash"]):
+        if await opted_out(conn, previous["tenant_id"], previous["awb"], previous["phone_hash"]):
             return
         case_id = await create_linked(conn, previous, stage="awaiting_customer", owner="human", handoff=reason)
         await record(conn, case_id, "handed_to_desk", {"reason": reason})
@@ -307,7 +321,7 @@ async def start(pool, tenant_id: str, ndr: dict, *, phone_hash: str, pii_enc: by
         await conn.execute("SELECT 1 FROM ndrs WHERE tenant_id=%s AND ndr_id=%s FOR UPDATE", (tenant_id, ndr["ndr_id"]))
         last = await _one(conn, """SELECT * FROM cases c WHERE tenant_id=%s AND ndr_id=%s AND NOT EXISTS
                                    (SELECT 1 FROM cases n WHERE n.previous_case_id = c.id)""", (tenant_id, ndr["ndr_id"]))
-        stopped = await opted_out(conn, tenant_id, phone_hash)
+        stopped = await opted_out(conn, tenant_id, ndr["awb"], phone_hash)
         if last and last["stage"] != "closed":
             replied = await _one(conn, "SELECT 1 AS x FROM messages WHERE case_id=%s AND sender='customer'", (last["id"],))
             if not replied and not stopped:

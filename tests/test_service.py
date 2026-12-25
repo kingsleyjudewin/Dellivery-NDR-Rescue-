@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from app.agent.replies import TEMPLATES
+from app.agent.understand import UNCLEAR
 from app.cases import store
 from app.cases.service import NotFound
 from tests.service_world import label, world
@@ -160,6 +161,47 @@ def test_stop_while_the_tms_is_failing(empty_database):
         assert await w.rows("SELECT action, status FROM tms_writes") == [("opt_out", "unknown")]
         again, messages = await w.start()
         assert messages == []
+
+    run(empty_database, scenario)
+
+
+def test_in_an_eval_tenant_stop_silences_one_awb_only(empty_database):
+    async def scenario(w):
+        first, _ = await w.start("AWB1")
+        second, _ = await w.start("AWB2")  # the same phone, as with every sandbox NDR
+        assert await w.say(first, "STOP") == [STOPPED]
+        assert await w.say(first, "tomorrow evening") == [] and (await w.start("AWB1"))[1] == []
+        assert (await w.stage(second))[0] == "awaiting_customer"
+        assert await w.say(second, "tomorrow evening")
+        assert await w.say(second, "yes") == [BOOKED] and w.fake.booked("AWB2") == 1
+        third, opening = await w.start("AWB3")
+        assert len(opening) == 2
+
+    run(empty_database, scenario)
+
+
+def test_a_desk_tenant_still_blocks_by_phone(empty_database):
+    async def scenario(w):
+        await w.rows("UPDATE tenants SET label='desk' RETURNING 1")
+        first, _ = await w.start("AWB1")
+        second, _ = await w.start("AWB2")
+        assert await w.say(first, "STOP") == [STOPPED]
+        assert await w.stage(second) == ("closed", "agent", "opted_out")
+        assert await w.say(second, "tomorrow evening") == []
+        assert (await w.start("AWB3"))[1] == []
+
+    run(empty_database, scenario)
+
+
+def test_the_backup_is_used_only_when_the_model_fails_and_still_confirms(empty_database):
+    async def scenario(w):
+        w.script.answers["come tomorrow morning"] = UNCLEAR  # both tries failed
+        case, _ = await w.start()
+        assert "morning" in (await w.say(case, "come tomorrow morning"))[0] and w.fake.booked() == 0
+        await w.say(case, "tomorrow evening")
+        paths = await w.rows("SELECT understanding->>'path' FROM messages WHERE sender='customer' ORDER BY id")
+        assert paths == [("backup",), ("llm",)]
+        assert await w.say(case, "yes") == [BOOKED]
 
     run(empty_database, scenario)
 

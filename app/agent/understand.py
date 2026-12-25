@@ -18,8 +18,7 @@ log = logging.getLogger("app.llm")
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-TIMEOUT_SECONDS = 6.0
-TRIES = 2
+TIMEOUTS = (8.0, 15.0)  # first and second try; both cut short by the request's deadline
 PROMPT_VERSION = "v1"
 
 PROMPT = """You label one customer message about a failed parcel delivery in India.
@@ -69,7 +68,19 @@ Call = Callable[[str, dict], Awaitable[ModelAnswer]]  # (prompt, schema)
 
 
 class ModelError(Exception):
-    pass
+    def __init__(self, message: str, retry_after: float = 0):
+        super().__init__(message)
+        self.retry_after = retry_after  # seconds the provider asked us to wait (429)
+
+
+def _retry_delay(response: httpx.Response) -> float:
+    """From the Retry-After header, or the "retryDelay": "46s" in Google's error body."""
+    try:
+        details = response.json()["error"].get("details", [])
+        stated = next((d["retryDelay"] for d in details if "retryDelay" in d), None)
+        return float((stated or response.headers.get("retry-after") or "0").rstrip("s"))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return 0
 
 
 async def call_model(http: httpx.AsyncClient, api_key: str, model: str, prompt: str, schema: dict) -> ModelAnswer:
@@ -79,7 +90,8 @@ async def call_model(http: httpx.AsyncClient, api_key: str, model: str, prompt: 
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": config}
     response = await http.post(URL.format(model=model), json=body, headers={"x-goog-api-key": api_key})
     if response.status_code != 200:
-        raise ModelError(f"http {response.status_code}")
+        wait = _retry_delay(response) if response.status_code == 429 else 0
+        raise ModelError(f"http {response.status_code}", wait)
     try:
         data = response.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]
@@ -103,31 +115,45 @@ def parse(text: str) -> Understanding:
 
 
 async def understand(pool, call: Call, model: str, *, masked: str, reason_code: str,
-                     last_question: str | None = None, case_id=None, timeout: float = TIMEOUT_SECONDS) -> Understanding:
-    """One call, one retry, then unclear. No database connection is held during the call."""
+                     last_question: str | None = None, case_id=None, deadline: float | None = None,
+                     timeouts: tuple[float, ...] = TIMEOUTS, sleep=asyncio.sleep) -> Understanding:
+    """One call, one retry, then UNCLEAR. deadline is time.monotonic(). No database connection is held."""
     prompt = build_prompt(masked, reason_code, last_question)
-    for _ in range(TRIES):
-        answer, result, error = ModelAnswer(""), None, None
-        started = time.monotonic()
-        try:
-            async with asyncio.timeout(timeout):
-                answer = await call(prompt, Understanding.model_json_schema())
-            result = parse(answer.text)
-        except TimeoutError:
-            error = "timeout"
-        except ModelError as failure:
-            error = str(failure)
-        except httpx.HTTPError as failure:
-            error = type(failure).__name__
-        except (ValidationError, ValueError):
-            error = "invalid output"  # the message is not logged: it could quote the customer
-        latency = int((time.monotonic() - started) * 1000)
-        await _record(pool, case_id, model, masked, answer, latency, error)
-        log.info("llm ok=%s ms=%d in=%s out=%s error=%s", error is None, latency,
-                 answer.input_tokens, answer.output_tokens, error)
+    for attempt, limit in enumerate(timeouts):
+        if deadline is not None:
+            limit = min(limit, deadline - time.monotonic())
+        if limit <= 0:
+            break
+        result, wait = await _try_once(pool, call, model, prompt, masked, case_id, limit)
         if result is not None:
             return result
+        if wait and attempt + 1 < len(timeouts):  # rate limited: wait as told, if there is time
+            if deadline is not None and time.monotonic() + wait >= deadline:
+                break
+            await sleep(wait)
     return UNCLEAR
+
+
+async def _try_once(pool, call, model, prompt, masked, case_id, limit):
+    answer, result, error, wait = ModelAnswer(""), None, None, 0
+    started = time.monotonic()
+    try:
+        async with asyncio.timeout(limit):
+            answer = await call(prompt, Understanding.model_json_schema())
+        result = parse(answer.text)
+    except TimeoutError:
+        error = "timeout"
+    except ModelError as failure:
+        error, wait = str(failure), failure.retry_after
+    except httpx.HTTPError as failure:
+        error = type(failure).__name__
+    except (ValidationError, ValueError):
+        error = "invalid output"  # the message is not logged: it could quote the customer
+    latency = int((time.monotonic() - started) * 1000)
+    await _record(pool, case_id, model, masked, answer, latency, error)
+    log.info("llm ok=%s ms=%d in=%s out=%s error=%s", error is None, latency,
+             answer.input_tokens, answer.output_tokens, error)
+    return result, wait
 
 
 async def _record(pool, case_id, model, masked, answer, latency, error) -> None:

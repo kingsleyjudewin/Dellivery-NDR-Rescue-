@@ -22,7 +22,7 @@ Load is small: 2,000 NDRs, limited by the TMS at 30 calls a minute, not by this 
 | Part | Budget | Basis |
 |---|---|---|
 | App and database per message | 100 ms | Tested lookups run under 1 ms at 40,000 cases |
-| LLM | 6 s limit per try | Measure the real median |
+| LLM | 8 s, then 15 s | Median about 1 s; the slowest 5% exceeded 6 s |
 | TMS call | 10 s limit | Measure with the probe |
 | Reply, no failures | 5 s target | Check in the live test run |
 | Reply, with failures | 50 s limit | `EVAL_BUDGET_SECONDS` |
@@ -45,7 +45,7 @@ JSON logs carry `request_id`, `case_id` and `write_id`. The console shows a smal
 | Failure | Detected by | Response | Recovery |
 |---|---|---|---|
 | Database down | Pool error | 503; nothing is sent to the TMS | Host restarts it; the client retries |
-| LLM down or timed out | Exception | Retry once, then treat as unclear; two in a row go to the desk | Automatic |
+| LLM down or timed out | Exception | Retry once, then word-matching backup, else unclear; two in a row go to the desk | Automatic |
 | Invalid LLM output | Pydantic | Retry once, then treat as unclear | Automatic |
 | Opt-out sync fails | Write status | Customer stays suppressed; retry | Worker, then desk |
 | TMS key refused | 401 | Stop writes for the tenant, alert | New key |
