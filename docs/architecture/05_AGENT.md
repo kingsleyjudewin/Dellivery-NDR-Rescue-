@@ -142,6 +142,8 @@ If `GROQ_API_KEY` is set, the same masked prompt and schema go once to `openai/g
 a second processor of masked text. Its path is recorded as `groq`. Without a key, or if it fails too, the word
 matching below applies.
 
+**A return that names a time is not offered.** If a model labels a message deny_order or refuse and it also names a day or a slot ("not my order, but bring it tomorrow"), it is treated as unclear and the question is asked again; the second time, the desk takes it (`backup.cautious`).
+
 Only after both tries fail (or return invalid output), `agent/backup.py` matches the masked text against `vocabulary.yaml`: day and slot, pay online, refuse, not ordered, offer, abuse, asking for a person, and yes or no while a confirmation is pending. It returns `unclear` if two meanings fit, if the message holds a question word (except about paying online), or if a negation is in the same clause as the day or payment. Its result goes through the same rules, so no write happens without the customer's yes. `messages.understanding.path` records `rules`, `llm` or `backup`. Its accuracy is measured separately (`eval_ai.py --backup-only`). Two `unclear` in a row still reach the desk.
 
 **First choice: Gemini 3.1 Flash-Lite.** For the hackathon the free tier is accepted (decision of 25 December 2026). It may use content to improve Google's products and allows 15 requests a minute, so **move to the paid tier before any real customer data is sent**. Move to Gemini 3.8 Flash only if the test set shows a real gain.

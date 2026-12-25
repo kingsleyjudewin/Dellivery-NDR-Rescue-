@@ -41,6 +41,17 @@ def recognise(text: str, confirming: bool) -> Understanding:
     return _result(text, intent)
 
 
+def cautious(understanding: Understanding, text: str) -> Understanding:
+    """A "return it" that also names a time may be a delivery request ("not my order, but bring it
+    tomorrow"). A return cannot be undone by the next run, so ask again instead of offering one."""
+    if understanding.intent not in ("deny_order", "refuse"):
+        return understanding
+    named = understanding.day != "none" or understanding.slot != "none" or any(
+        has_phrase(text, phrases(group)) for group in
+        [f"days.{d}" for d in VOCAB["days"]] + [f"weekdays.{d}" for d in VOCAB["weekdays"]] + [f"slots.{s}" for s in VOCAB["slots"]])
+    return understanding.model_copy(update={"intent": "unclear"}) if named else understanding
+
+
 def _negated(text: str, intent: str) -> bool:
     """A negation in the same clause as the request. "I had no cash. Can I pay online?" is not negated."""
     names = phrases("pay_online") if intent == "pay_online" else phrases("days", "weekdays", "slots")

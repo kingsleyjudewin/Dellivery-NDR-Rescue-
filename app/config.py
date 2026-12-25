@@ -20,7 +20,7 @@ class Settings:
     llm_model: str = DEFAULT_MODEL
     groq_api_key: str = ""  # optional second model provider
     eval_enabled: bool = False
-    eval_budget_seconds: float = 50
+    eval_budget_seconds: float = 70
     tms_keys_dedupe: bool = True
     # The worker
     worker_enabled: bool = False
@@ -71,5 +71,5 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         encryption_key=value("ENCRYPTION_KEY"), pii_pepper=value("PII_PEPPER"), desk_contact=value("DESK_CONTACT"),
         tms_base_url=value("TMS_BASE_URL", DEFAULT_TMS_URL), llm_model=value("LLM_MODEL", DEFAULT_MODEL), groq_api_key=value("GROQ_API_KEY"),
         eval_enabled=value("EVAL_ENDPOINTS_ENABLED").lower() == "true",
-        eval_budget_seconds=float(value("EVAL_BUDGET_SECONDS", "50")),
+        eval_budget_seconds=float(value("EVAL_BUDGET_SECONDS", "70")),
         tms_keys_dedupe=value("TMS_KEYS_DEDUPE", "true").lower() != "false")

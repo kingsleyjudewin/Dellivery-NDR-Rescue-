@@ -121,6 +121,7 @@ class Service:
         understanding, path = prepared.understanding, "rules"
         if understanding is None:
             understanding, path = await self._ask_model(case, prepared.masked, deadline)
+            understanding = backup.cautious(understanding, prepared.masked)
         await store.save_understanding(self.pool, case["id"], message_id, understanding.model_dump() | {"path": path})
         if understanding.language != "unknown" and understanding.language != case["language"]:
             await store.set_language(self.pool, case["id"], understanding.language)

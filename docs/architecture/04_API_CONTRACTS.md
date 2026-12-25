@@ -32,7 +32,7 @@ Runs `handle_message`. A closed conversation's id keeps working: it is handled b
 | Empty text or over 2,000 characters | 422 |
 | Unknown id | 404 |
 
-`EVAL_BUDGET_SECONDS` defaults to 50. The real evaluator timeout is unknown (U3).
+`EVAL_BUDGET_SECONDS` defaults to 70: longer than the TMS's one-minute rate window, so a write in a burst is sent before the reply instead of after it. In a test of 20 conversations at once on one key, 50 s left 7 bookings unsent at the last reply and 70 s left none, with a slowest reply of 60 s. The real evaluator timeout is unknown (U3).
 
 **Security note:** the conversation id is a random UUID and is the only credential on the second endpoint, because the contract allows nothing else.
 

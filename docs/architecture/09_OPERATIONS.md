@@ -25,7 +25,7 @@ Load is small: 2,000 NDRs, limited by the TMS at 30 calls a minute, not by this 
 | LLM | 8 s, then 15 s | Median about 1 s; the slowest 5% exceeded 6 s |
 | TMS call | 10 s limit | Measure with the probe |
 | Reply, no failures | 5 s target | Check in the live test run |
-| Reply, with failures | 50 s limit | `EVAL_BUDGET_SECONDS` |
+| Reply, with failures | 70 s limit | `EVAL_BUDGET_SECONDS` |
 
 Rules: one LLM call per message; reuse HTTP clients; no lock held during network calls; lists limited to 50. Do not add caching, queues or table virtualisation without a measurement.
 
