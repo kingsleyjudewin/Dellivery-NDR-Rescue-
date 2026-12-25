@@ -146,7 +146,12 @@ def score(row, got) -> dict:
     return checks
 
 
-async def run(limit):
+async def no_model(**_ignored):
+    """--backup-only: every call fails, so only the local rules and the backup are measured."""
+    return llm.UNCLEAR
+
+
+async def run(limit, backup_only=False):
     rows = [json.loads(line) for line in GOLD.read_text().splitlines()]
     with_messages = [r for r in rows if r["customer_turns"]]
     used = [r for r in with_messages if not any(e in normalise(t) for t in r["customer_turns"] for e in PROMPT_EXAMPLES)]
@@ -169,7 +174,7 @@ async def run(limit):
             model = llm.DEFAULT_MODEL
             understand = Cached(partial(llm.understand, pool, partial(llm.call_model, http, env_value("LLM_API_KEY"), model), model))
             service = Service(pool, Crypto(Fernet.generate_key().decode(), "eval"), Writer(pool), tms_for,
-                              understand, lambda: NOW, "the help desk")
+                              no_model if backup_only else understand, lambda: NOW, "the help desk")
             gate = asyncio.Semaphore(4)
 
             async def one(number, row):
@@ -186,10 +191,10 @@ async def run(limit):
         await pool.close()
         with psycopg.connect(admin_url, autocommit=True) as admin:
             admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
-    report(rows, with_messages, used, results, calls, understand)
+    report(rows, with_messages, used, results, calls, understand, backup_only)
 
 
-def report(rows, with_messages, used, results, calls, understand):
+def report(rows, with_messages, used, results, calls, understand, backup_only):
     measures = ("action", "slot", "date", "address", "language")
     table = {lang: defaultdict(lambda: [0, 0]) for lang in ("en", "hi", "hinglish", "ta", "all")}
     failures, wrong = [], Counter()
@@ -241,13 +246,23 @@ def report(rows, with_messages, used, results, calls, understand):
         f"- Tokens: {tokens_in} in, {tokens_out} out. Cost ${cost:.4f}, about ₹{cost * INR_PER_USD / max(len(answered), 1):.4f}"
         " per answered call (answered calls only).",
     ]
-    REPORT.write_text("\n".join(lines) + "\n")
-    FAILURES.write_text("\n\n".join(failures) + "\n")
+    out, failed_file = REPORT, FAILURES
+    if backup_only:  # no model was called, so only the table applies
+        out, failed_file = ROOT / "docs/EVAL_BACKUP.md", FAILURES.with_name("eval_backup_failures.txt")
+        lines = ["# Backup evaluation (no LLM)", "",
+                 f"`scripts/eval_ai.py --backup-only`, {datetime.now(IST):%d %B %Y %H:%M} IST. Every model call fails, so this"
+                 " measures the privacy gate, the word-matching backup and the rules.",
+                 f"Gold set: scored {len(used)} conversations. Not held out: the word lists were written with the gold set visible.",
+                 "", *[line for line in lines if line.startswith("|")]]
+    out.write_text("\n".join(lines) + "\n")
+    failed_file.write_text("\n\n".join(failures) + "\n")
     print("\n".join(lines))
-    print(f"\n{len(failures)} conversations with any failed check: {FAILURES}")
+    print(f"\n{len(failures)} conversations with any failed check: {failed_file}")
 
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("--limit", type=int)
-    asyncio.run(run(args.parse_args().limit))
+    args.add_argument("--backup-only", action="store_true")
+    options = args.parse_args()
+    asyncio.run(run(options.limit, options.backup_only))

@@ -58,3 +58,9 @@ def test_invalid_pincode_keeps_the_other_fields_and_asks_only_for_it(pincode):
     got = parse_address(f"Flat 1, MG Road, near park, pincode {pincode}")
     assert (got.line1, got.landmark, got.pincode) == ("Flat 1, MG Road", "park", None)
     assert got.missing == ("pincode",) and got.bad_pincode
+
+
+@pytest.mark.parametrize("lead", ["New address:", "नया पता:", "naya pata:", "புதிய முகவரி", "puthiya mugavari:"])
+def test_a_new_address_lead_in_is_not_part_of_the_house_line(lead):
+    assert parse_address(f"{lead} B-9, Anna Nagar, 600020").line1 == "B-9, Anna Nagar"
+

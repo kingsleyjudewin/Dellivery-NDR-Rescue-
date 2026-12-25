@@ -87,6 +87,7 @@ FILLER = re.compile(
     r"|wrong address|முகவரி தவறு"
     r"|(?:ghar ka |house )?(?:number|no\.?) (?:is |was )?missing(?: tha| hai)?"
     r"|^(?:my |the |mera )?(?:full |correct |new |sahi |naya )?(?:address|पता)(?: is| hai)?(?!\w)"
+    r"|^(?:नया|सही) पता|^(?:naya|sahi) pata|^(?:புதிய |சரியான )?முகவரி|^(?:pudhu |puthiya )?(?:mugavari|address)"
     r"|^it(?: i|')s(?!\w)",
     re.IGNORECASE,
 )

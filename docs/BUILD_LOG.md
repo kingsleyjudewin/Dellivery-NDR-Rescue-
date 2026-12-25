@@ -10,6 +10,11 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Phase 2, step 0 | "30 December" looked like an address in address cases | Any digit meant address | A number beside a month or date word goes to the LLM | fb71d18 |
 | Phase 2, step 0 | "Sunrise Gardens, Old Mill Compound" reached the LLM | Words missing from the list | More address words; commas with no cue stay local | fb71d18 |
 | Phase 2, step 0 | "ok" after a closed case created desk work | Every unlisted message went to the desk | `acknowledge` intent repeats the outcome once | fb71d18 |
+| Phase 2, step 6 | English and Hinglish addresses were answered in Hindi | Local messages kept the city's language | Common words set the language | 0d4c222 |
+| Phase 2, step 6 | A Tamil "new address" lead-in was stored in the house line | Lead-ins known only in English | Stripped in all four languages | see next commit |
+| Phase 2, step 6 | Two live conversations ended `unclear` | The model missed the 6 s limit twice | 8 s then 15 s, and a word-matching backup | aa345ca |
+| Phase 3, step 0 | STOP on one test NDR silenced every later one | All sandbox-created NDRs share one phone | Eval tenants block by AWB | aa345ca |
+| Phase 3, step 0 | The backup refused "I had no cash. Can I pay online?" | Negation applied across sentences | Negation counts within its clause | see next commit |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.

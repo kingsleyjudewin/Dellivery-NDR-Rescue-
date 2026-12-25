@@ -3,6 +3,8 @@
 It recognises a message with exactly one clear meaning and gives up on everything else. Its result
 goes through the same rules as the model's, so nothing is written without the customer's yes.
 """
+import re
+
 from app.agent.address import VOCAB, has_phrase, phrases, words
 from app.agent.privacy import local_language
 from app.agent.rules import Understanding
@@ -15,8 +17,7 @@ def recognise(text: str, confirming: bool) -> Understanding:
     """confirming: we have asked the customer to confirm something."""
     if confirming and (answer := _yes_or_no(text)):
         return _result(text, answer)
-    if has_phrase(text, phrases("question_words")):
-        return UNCLEAR
+    asking = has_phrase(text, phrases("question_words"))
     found = [name for name in SIMPLE if has_phrase(text, phrases(name))]
     if "deny_order" in found and "refuse" in found:  # "I never ordered this, cancel it" is one meaning
         found.remove("refuse")
@@ -31,11 +32,20 @@ def recognise(text: str, confirming: bool) -> Understanding:
     if len(found) != 1:
         return UNCLEAR
     intent = found[0]
-    if intent in ("reschedule", "pay_online") and has_phrase(text, phrases("negation")):
+    if asking and intent != "pay_online":  # "can I pay online?" is a request; other questions are not
+        return UNCLEAR
+    if intent in ("reschedule", "pay_online") and _negated(text, intent):
         return UNCLEAR
     if intent == "reschedule":
         return _result(text, intent, day or "none", slot or "none")
     return _result(text, intent)
+
+
+def _negated(text: str, intent: str) -> bool:
+    """A negation in the same clause as the request. "I had no cash. Can I pay online?" is not negated."""
+    names = phrases("pay_online") if intent == "pay_online" else phrases("days", "weekdays", "slots")
+    return any(has_phrase(clause, names) and has_phrase(clause, phrases("negation"))
+               for clause in re.split(r"[.,;!?।]+", text))
 
 
 def _only(found: list[str]) -> str:
