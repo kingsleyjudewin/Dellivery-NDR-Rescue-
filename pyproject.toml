@@ -1,0 +1,21 @@
+[project]
+name = "dellivery-rescue"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "pydantic>=2",
+  "psycopg[binary,pool]>=3",
+  "httpx",
+  "cryptography",
+  "pyyaml",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-rs"          # always print why a test was skipped
