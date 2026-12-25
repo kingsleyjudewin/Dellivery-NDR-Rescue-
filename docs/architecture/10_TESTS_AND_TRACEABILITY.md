@@ -73,17 +73,17 @@ Separate boundary tests use their own clocks. Gold labels were spot-checked, not
 The database half of R4, R8, R11, R14 and R21 passes in `check_schema.py`. R4, R11 and R14 stay DESIGNED until the application passes too.
 
 ### What Phase 1 covers
-| ID | Tested now | Still missing |
+| Requirement | Tested now | Still missing |
 |---|---|---|
-| R3 | Wording and recognised words exist in four languages | Understanding by LLM; accuracy not measured; native-speaker review |
-| R6 | `tests/test_dates.py` | Slot start times are assumption A5 |
-| R7 | Rules ask for a pincode check before any address write (`tests/test_rules.py`) | The pincode call |
-| R8 | Local detection, rules, database transaction | The transaction in the application, TMS sync and retries |
-| R9 | No offer word in any template (`tests/test_replies.py`) | Replies typed by desk staff are not checked |
-| R10 | Gate and masking (`tests/test_privacy.py`) | Outbound request bodies; redaction stays incomplete |
-| R18 | Rules and gate | A live conversation |
-| R21 | Rules and database link | Store, shipment check |
-| R22 | Rules return a handoff with its reason | Writing the audit event |
+| For R3 | Wording and recognised words exist in four languages | Understanding by LLM; accuracy not measured; native-speaker review |
+| For R6 | `tests/test_dates.py` | Slot start times are assumption A5 |
+| For R7 | Rules ask for a pincode check before any address write (`tests/test_rules.py`) | The pincode call |
+| For R8 | Local detection, rules, database transaction | The transaction in the application, TMS sync and retries |
+| For R9 | No offer word in any template (`tests/test_replies.py`) | Replies typed by desk staff are not checked |
+| For R10 | Gate and masking (`tests/test_privacy.py`) | Outbound request bodies; redaction stays incomplete |
+| For R18 | Rules and gate | A live conversation |
+| For R21 | Rules and database link | Store, shipment check |
+| For R22 | Rules return a handoff with its reason | Writing the audit event |
 
 The 300-conversation run is a **rules test**: meanings are built by hand from the gold labels, so it says nothing about AI accuracy. It covers 279; the 21 with no reply need the worker.
 
