@@ -1,0 +1,85 @@
+# 09 Security, performance, failures and hosting
+
+## Threats
+| Threat | Control | Remaining risk |
+|---|---|---|
+| Customer data reaches the LLM provider | Privacy gate; no name, phone, address or AWB sent; paid tier | Unusual address wording |
+| Prompt injection | LLM has no tools, returns fixed values, and never writes replies | Wrong intent, caught by confirmation |
+| TMS key leak | Fernet encryption, deleted 7 days after last use, filtered from logs | Anyone with the environment secret can decrypt |
+| Reading another tenant's case | Every query includes `tenant_id`; ids are random UUIDs | The eval contract has no login |
+| Open eval endpoints | Environment flag, size cap, 60 requests per minute per address | Must be public during evaluation |
+| Fake webhook | Secret path; data always fetched from the TMS | One wasted call |
+| Desk access | Password, signed HttpOnly SameSite cookie, 12 hours | Shared password. Real accounts are needed before production |
+| Message after opt-out | Every send checks `opt_outs` in the same transaction | None known |
+| SQL injection | Parameters only | None known |
+| Operator promises a discount | Not blocked; recorded with the operator's name | Desk training |
+
+Personal data in the database is encrypted in the app: name, phone and address line. City, pincode and AWB are not. Logs pass through a filter that removes keys and digit runs of 6 or more.
+
+## Performance
+Load is small: 2,000 NDRs, limited by the TMS at 30 calls a minute, not by this app.
+
+| Part | Budget | Basis |
+|---|---|---|
+| App and database per message | 100 ms | Tested lookups run under 1 ms at 40,000 cases |
+| LLM | 6 s limit per try | Measure the real median |
+| TMS call | 10 s limit | Measure with the probe |
+| Reply, no failures | 5 s target | Check in the live test run |
+| Reply, with failures | 50 s limit | `EVAL_BUDGET_SECONDS` |
+
+Rules: one LLM call per message; reuse HTTP clients; no lock held during network calls; lists limited to 50. Do not add caching, queues or table virtualisation without a measurement.
+
+## Monitoring
+JSON logs carry `request_id`, `case_id` and `write_id`. The console shows a small health panel, and `/healthz` feeds the host's checks.
+
+| Signal | Alert when |
+|---|---|
+| Unknown writes older than 10 minutes | Any |
+| manual_review writes | Any |
+| TMS 401 | Any |
+| 429 responses | More than 5 in 10 minutes |
+| LLM failures or invalid output | Over 5% in 15 minutes |
+| Worker last run | Older than 10 minutes |
+
+## Failures
+| Failure | Detected by | Response | Recovery |
+|---|---|---|---|
+| Database down | Pool error | 503; nothing is sent to the TMS | Host restarts it; the client retries |
+| LLM down or timed out | Exception | Retry once, then apologise and send to desk | Automatic |
+| Invalid LLM output | Pydantic | Retry once, then treat as unclear | Automatic |
+| TMS key refused | 401 | Stop writes for the tenant, alert | New key |
+| TMS 429 | Status | Wait for Retry-After | Automatic |
+| TMS 500 or timeout | Status, exception | unknown, retry the same request | Worker, then desk |
+| Write worked, response lost | Same as timeout | Same key again, or read-back | Automatic |
+| Duplicate NDR | Primary key | Ignored | None needed |
+| Duplicate chat submit | `client_id` | Returns earlier replies | None needed |
+| Repeated eval message | Cannot be detected; the contract has no id | Processed again; the booking guard holds | None needed |
+| Crash or restart | Lease expiry, write rows | Worker settles the write and sends the reply | A message with no write and no reply goes to the desk at handoff time |
+| Takeover during a reply | Owner and version check | Reply dropped | None needed |
+| Takeover during a write | Write already sent | Write finishes; result shown to the operator | Operator informs the customer |
+| Missing shipment | 404 | Eval 404; intake sends to desk | Desk |
+| Unknown reason code | Rule table | Desk | Desk |
+
+## Hosting
+| Item | Choice | Price |
+|---|---|---|
+| App | Render web service, 512 MB, always on | $7 a month |
+| Database | Render Postgres, 256 MB | $6 a month, plus $0.30 per GB |
+| LLM | Gemini 3.1 Flash-Lite, paid | $0.25 per million tokens in, $1.50 out |
+
+Prices were read on 25 Dec 2026 from [Render](https://render.com/pricing) and [Google](https://aistudio.google.com/docs/pricing). About $13 a month is roughly ₹1,170 at an assumed ₹90 per dollar.
+
+**Rejected:** free Render web service (sleeps after 15 minutes); free Render Postgres (expires after 30 days, before 31 Jan); [Neon free](https://neon.com/pricing) (100 compute hours a month, and a polling worker keeps it awake all month); SQLite on a free instance (files are lost on restart).
+
+**LLM cost estimate:** 1,200 tokens in and 120 out is $0.00048, about ₹0.04 a message. Replace this with the figures in `llm_calls`.
+
+### Settings
+`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`. The app refuses to start if a secret is missing.
+
+### Deploy order
+1. Create the database and run `schema.sql`. Later changes are numbered SQL files, run once at start under an advisory lock.
+2. Set the variables and deploy with `WORKER_ENABLED=false`.
+3. Check `/healthz`, then run one eval conversation.
+4. Turn the worker on.
+
+**Environments:** local with Postgres and the fake TMS; live with the sandbox. There is no staging. **Rollback:** redeploy the previous build; migrations only add. **Backup:** `pg_dump` before submission and before each migration.

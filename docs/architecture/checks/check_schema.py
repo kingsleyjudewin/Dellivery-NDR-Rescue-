@@ -1,0 +1,87 @@
+"""Proves the database guarantees the architecture relies on.
+Usage: python3 check_schema.py "postgresql://user@host/emptydb"   (needs: pip install "psycopg[binary]")"""
+import sys, threading, uuid, pathlib, psycopg
+from psycopg import errors as E
+DSN = sys.argv[1]; res = []
+def ok(name, cond): res.append(cond); print(("PASS " if cond else "FAIL ") + name)
+def con(): return psycopg.connect(DSN, autocommit=True)
+c = con(); c.execute((pathlib.Path(__file__).parent.parent / "schema.sql").read_text())
+def fails(exc, sql, a=()):
+    try: c.execute(sql, a); return False
+    except exc: return True
+c.execute("INSERT INTO tenants(id,label) VALUES('t','eval'),('t2','eval')")
+def ndr(n, t="t"):
+    c.execute("INSERT INTO ndrs(tenant_id,ndr_id,awb,brand,reason_code,attempted_at,phone_hash) VALUES(%s,%s,%s,'B','ADDRESS_ISSUE',now(),'h') ON CONFLICT DO NOTHING", (t, n, "A" + n))
+def case(n, t="t"):
+    ndr(n, t); return c.execute("INSERT INTO cases(tenant_id,ndr_id,awb,language) VALUES(%s,%s,%s,'en') RETURNING id", (t, n, "A" + n)).fetchone()[0]
+W = "INSERT INTO tms_writes(tenant_id,case_id,ndr_id,awb,action,decision_no,body,idempotency_key,confirmed_by,status) VALUES('t',%s,%s,'A',%s,%s,'{}',%s,'customer',%s)"
+
+a = case("1"); ndr("1")
+ok("repeated NDR event is stored once", c.execute("SELECT count(*) FROM ndrs WHERE ndr_id='1'").fetchone()[0] == 1)
+ok("second open case for one NDR is refused", fails(E.UniqueViolation, "INSERT INTO cases(tenant_id,ndr_id,awb,language) VALUES('t','1','A1','en')"))
+ok("same NDR id under another TMS key is separate", bool(case("1", "t2")))
+
+wins = []; bar = threading.Barrier(20)
+def book(i):
+    k = con(); bar.wait()
+    try: k.execute(W, (a, "1", "reattempt", i, f"k{i}", "pending")); wins.append(i)
+    except E.UniqueViolation: pass
+T = [threading.Thread(target=book, args=(i,)) for i in range(20)]; [t.start() for t in T]; [t.join() for t in T]
+ok("20 simultaneous bookings leave exactly one", len(wins) == 1)
+for s in ("unknown", "acknowledged", "verified", "manual_review"):
+    c.execute("UPDATE tms_writes SET status=%s WHERE case_id=%s", (s, a))
+    ok(f"no new booking while one is {s}", fails(E.UniqueViolation, W, (a, "1", "reattempt", 99, "kx", "pending")))
+c.execute("UPDATE tms_writes SET status='rejected' WHERE case_id=%s", (a,)); c.execute(W, (a, "1", "reattempt", 100, "ky", "pending"))
+ok("a rejected booking can be corrected", True)
+
+LEASE = "UPDATE cases SET busy_token=%s, busy_until=now()+interval '90 seconds' WHERE id=%s AND (busy_until IS NULL OR busy_until<now()) RETURNING version"
+got = []; bar2 = threading.Barrier(20)
+def lease():
+    k = con(); tok = uuid.uuid4(); bar2.wait()
+    if k.execute(LEASE, (tok, a)).fetchone(): got.append(tok)
+T = [threading.Thread(target=lease) for _ in range(20)]; [t.start() for t in T]; [t.join() for t in T]
+ok("20 simultaneous messages: one gets the lease", len(got) == 1)
+c.execute("UPDATE cases SET busy_until=now()-interval '1 second' WHERE id=%s", (a,))
+ok("an expired lease (crashed worker) can be taken", c.execute(LEASE, (uuid.uuid4(), a)).fetchone() is not None)
+
+# Takeover against an in-flight agent reply, 200 races
+SEND = """WITH g AS (SELECT id FROM cases WHERE id=%s AND owner='agent' AND version=%s FOR UPDATE)
+INSERT INTO messages(case_id,sender,body) SELECT id,'agent','reply' FROM g RETURNING id"""
+late = both = 0; sent = 0
+x, y = con(), con()
+for n in range(200):
+    cid = case(f"r{n}"); b = threading.Barrier(2); r = {}
+    def agent(): b.wait(); r["m"] = x.execute(SEND, (cid, 0)).fetchone()
+    def human():
+        b.wait()
+        with y.transaction():
+            y.execute("UPDATE cases SET owner='human',operator='f',version=version+1 WHERE id=%s", (cid,))
+            r["seen"] = y.execute("SELECT count(*) FROM messages WHERE case_id=%s", (cid,)).fetchone()[0]
+    p, q = threading.Thread(target=agent), threading.Thread(target=human); p.start(); q.start(); p.join(); q.join()
+    sent += bool(r["m"])
+    if c.execute("SELECT count(*) FROM messages WHERE case_id=%s", (cid,)).fetchone()[0] > r["seen"]: late += 1
+ok(f"200 takeover races: no agent reply lands after takeover (agent won {sent}, desk won {200 - sent})", late == 0)
+
+ok("two operators: only the first takeover wins", [c.execute("UPDATE cases SET operator=%s WHERE id=%s AND operator IS NULL RETURNING id", (o, a)).fetchone() is not None for o in ("asha", "ravi")] == [True, False])
+ok("a closed case needs an outcome", fails(E.CheckViolation, "UPDATE cases SET stage='closed' WHERE id=%s", (a,)))
+ok("a second reminder is refused", fails(E.CheckViolation, "UPDATE cases SET reminders_sent=2 WHERE id=%s", (a,)))
+c.execute("INSERT INTO events(case_id,type,actor) VALUES(%s,'x','system')", (a,))
+ok("timeline events cannot be edited", fails(E.RaiseException, "UPDATE events SET type='y'"))
+c.execute("INSERT INTO messages(case_id,sender,body,client_id) VALUES(%s,'customer','hi','c1')", (a,))
+ok("a double-submitted chat message is refused", fails(E.UniqueViolation, "INSERT INTO messages(case_id,sender,body,client_id) VALUES(%s,'customer','hi','c1')", (a,)))
+c.execute("INSERT INTO opt_outs VALUES('t','h')"); c.execute("DELETE FROM tenants WHERE id='t'")
+ok("opt-out survives deletion of all other data", c.execute("SELECT count(*) FROM opt_outs").fetchone()[0] == 1 and c.execute("SELECT count(*) FROM cases WHERE tenant_id='t'").fetchone()[0] == 0)
+
+# Query plans at 20x the pilot volume (40,000 cases)
+c.execute("INSERT INTO tenants(id,label) VALUES('v','desk')")
+c.execute("INSERT INTO ndrs(tenant_id,ndr_id,awb,brand,reason_code,attempted_at,phone_hash) SELECT 'v','n'||i,'W'||i,'B','R',now(),'p'||i FROM generate_series(1,40000) i")
+c.execute("INSERT INTO cases(tenant_id,ndr_id,awb,language,stage,outcome,closed_at,next_action_at) SELECT 'v','n'||i,'W'||i,'en',CASE WHEN i%20=0 THEN 'awaiting_customer' ELSE 'closed' END,CASE WHEN i%20=0 THEN NULL ELSE 'reattempt' END,CASE WHEN i%20=0 THEN NULL ELSE now() END,CASE WHEN i%20=0 THEN now()+(i||' seconds')::interval END FROM generate_series(1,40000) i")
+c.execute("INSERT INTO messages(case_id,sender,body) SELECT id,'agent','m' FROM cases,generate_series(1,4)"); c.execute("INSERT INTO events(case_id,type,actor) SELECT id,'e','agent' FROM cases,generate_series(1,8)")
+c.execute("ANALYZE"); cid = c.execute("SELECT id FROM cases WHERE tenant_id='v' LIMIT 1").fetchone()[0]
+for name, sql, arg, idx in (("Q1 NDR by AWB", "SELECT * FROM ndrs WHERE tenant_id='v' AND awb='W777' ORDER BY attempted_at DESC LIMIT 1", (), "ndrs_by_awb"),
+  ("Q2 open cases", "SELECT * FROM cases WHERE tenant_id='v' AND stage<>'closed' AND owner='agent' ORDER BY created_at LIMIT 50", (), "cases_queue"),
+  ("Q3 due reminders", "SELECT id FROM cases WHERE stage<>'closed' AND owner='agent' AND next_action_at<=now() ORDER BY next_action_at LIMIT 20", (), "cases_due"),
+  ("Q6 timeline", "SELECT * FROM events WHERE case_id=%s ORDER BY id", (cid,), "events_by_case")):
+    plan = "\n".join(r[0] for r in c.execute("EXPLAIN ANALYZE " + sql, arg)); ms = plan.split("Execution Time: ")[1]
+    ok(f"{name} uses {idx}, {ms}", idx in plan)
+print(f"\n{sum(res)}/{len(res)} passed"); sys.exit(sum(res) != len(res))

@@ -1,0 +1,957 @@
+# API schemas. Behaviour is in 04_API_CONTRACTS.md
+openapi: 3.0.3
+info:
+  title: Dellivery Rescue API
+  version: 1.0.0
+paths:
+  /api/eval/conversations:
+    post:
+      operationId: evalStart
+      tags:
+      - evaluation
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Started'
+        '401':
+          description: Key refused by the TMS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: AWB not found, or endpoints disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: TMS unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - awb
+              - tms_api_key
+              properties:
+                awb:
+                  type: string
+                tms_api_key:
+                  type: string
+      security: []
+  /api/eval/conversations/{id}/messages:
+    post:
+      operationId: evalMessage
+      tags:
+      - evaluation
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Replies'
+        '404':
+          description: Unknown conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid text
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security: []
+  /healthz:
+    get:
+      operationId: health
+      tags:
+      - system
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                - worker_last_run
+                properties:
+                  ok:
+                    type: boolean
+                  worker_last_run:
+                    type: string
+                    format: date-time
+                    nullable: true
+      security: []
+  /api/chat/{token}:
+    get:
+      operationId: chatRead
+      tags:
+      - chat
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - messages
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+        '404':
+          description: Invalid link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      security: []
+    post:
+      operationId: chatSend
+      tags:
+      - chat
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Replies'
+        '404':
+          description: Invalid link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              - client_id
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                client_id:
+                  type: string
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      security: []
+  /api/hooks/ndr/{secret}:
+    post:
+      operationId: ndrHint
+      tags:
+      - integration
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+        '404':
+          description: Wrong secret
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: secret
+        in: path
+        required: true
+        schema:
+          type: string
+      security: []
+  /api/desk/login:
+    post:
+      operationId: login
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - operator
+                properties:
+                  operator:
+                    type: string
+        '401':
+          description: Wrong password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - operator
+              - password
+              properties:
+                operator:
+                  type: string
+                password:
+                  type: string
+      security: []
+  /api/desk/cases:
+    get:
+      operationId: listCases
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - cases
+                - next
+                properties:
+                  cases:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CaseRow'
+                  next:
+                    type: string
+                    nullable: true
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: view
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - needs_you
+          - waiting
+          - rescued
+          - closed
+      - name: awb
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: reason
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: brand
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}:
+    get:
+      operationId: getCase
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseDetail'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}/takeover:
+    post:
+      operationId: takeOver
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseRow'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Owned by someone else, or not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}/messages:
+    post:
+      operationId: deskMessage
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Owned by someone else, or not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}/actions:
+    post:
+      operationId: deskAction
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Write'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Owned by someone else, or not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Action'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}/handback:
+    post:
+      operationId: handBack
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseRow'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Owned by someone else, or not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}/close:
+    post:
+      operationId: closeCase
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseRow'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Owned by someone else, or not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - note
+              properties:
+                note:
+                  type: string
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/metrics:
+    get:
+      operationId: metrics
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metrics'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: brand
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - deskCookie: []
+components:
+  securitySchemes:
+    deskCookie:
+      type: apiKey
+      in: cookie
+      name: desk
+  schemas:
+    Text:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+    Started:
+      type: object
+      required:
+      - conversation_id
+      - messages
+      properties:
+        conversation_id:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
+    Replies:
+      type: object
+      required:
+      - messages
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
+    Message:
+      type: object
+      required:
+      - sender
+      - text
+      - at
+      properties:
+        sender:
+          type: string
+          enum:
+          - customer
+          - agent
+          - operator
+        text:
+          type: string
+        at:
+          type: string
+          format: date-time
+    Action:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          type: string
+          enum:
+          - reattempt
+          - address
+          - prepaid
+          - rto
+          - opt_out
+        date:
+          type: string
+          format: date
+        slot:
+          type: string
+          enum:
+          - morning
+          - afternoon
+          - evening
+        line1:
+          type: string
+        landmark:
+          type: string
+        city:
+          type: string
+        pincode:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+    CaseRow:
+      type: object
+      required:
+      - id
+      - awb
+      - brand
+      - reason
+      - language
+      - stage
+      - owner
+      - operator
+      - handoff_reason
+      - outcome
+      - write_status
+      - attempt_no
+      - last_activity
+      properties:
+        id:
+          type: string
+        awb:
+          type: string
+        brand:
+          type: string
+        reason:
+          type: string
+        language:
+          type: string
+          enum:
+          - en
+          - hi
+          - hinglish
+          - ta
+        stage:
+          type: string
+          enum:
+          - new
+          - awaiting_customer
+          - awaiting_confirmation
+          - executing
+          - closed
+        owner:
+          type: string
+          enum:
+          - agent
+          - human
+        operator:
+          type: string
+          nullable: true
+        handoff_reason:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        write_status:
+          type: string
+          nullable: true
+        attempt_no:
+          type: integer
+          nullable: true
+        last_activity:
+          type: string
+          format: date-time
+    Write:
+      type: object
+      required:
+      - id
+      - action
+      - status
+      - attempts
+      - summary
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - unknown
+          - acknowledged
+          - verified
+          - rejected
+          - manual_review
+        attempts:
+          type: integer
+        summary:
+          type: string
+    Event:
+      type: object
+      required:
+      - type
+      - actor
+      - detail
+      - at
+      properties:
+        type:
+          type: string
+        actor:
+          type: string
+        detail:
+          type: object
+        at:
+          type: string
+          format: date-time
+    CaseDetail:
+      allOf:
+      - $ref: '#/components/schemas/CaseRow'
+      - type: object
+        required:
+        - messages
+        - writes
+        - events
+        - draft
+        - shipment
+        properties:
+          messages:
+            type: array
+            items:
+              $ref: '#/components/schemas/Message'
+          writes:
+            type: array
+            items:
+              $ref: '#/components/schemas/Write'
+          events:
+            type: array
+            items:
+              $ref: '#/components/schemas/Event'
+          draft:
+            type: object
+          shipment:
+            type: object
+    Group:
+      type: object
+      required:
+      - key
+      - contacted
+      - rescues_booked
+      - rate
+      properties:
+        key:
+          type: string
+        contacted:
+          type: integer
+        rescues_booked:
+          type: integer
+        rate:
+          type: number
+          nullable: true
+    Metrics:
+      type: object
+      required:
+      - ndrs
+      - contacted
+      - replied
+      - rescues_booked
+      - rescue_rate
+      - delivered
+      - returns
+      - opted_out
+      - desk_queue
+      - unknown_writes
+      - median_minutes_to_resolve
+      - cost_per_rescue_inr
+      - by_reason
+      - by_language
+      - by_resolver
+      properties:
+        ndrs:
+          type: integer
+        contacted:
+          type: integer
+        replied:
+          type: integer
+        rescues_booked:
+          type: integer
+        rescue_rate:
+          type: number
+          nullable: true
+        delivered:
+          type: integer
+          nullable: true
+        returns:
+          type: integer
+        opted_out:
+          type: integer
+        desk_queue:
+          type: integer
+        unknown_writes:
+          type: integer
+        median_minutes_to_resolve:
+          type: number
+          nullable: true
+        cost_per_rescue_inr:
+          type: number
+          nullable: true
+        by_reason:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        by_language:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        by_resolver:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - request_id
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string

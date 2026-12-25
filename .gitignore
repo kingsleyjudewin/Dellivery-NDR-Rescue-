@@ -1,0 +1,19 @@
+# Private data: customer phone numbers, addresses and transcripts
+/Pilot pack/
+/tests/data/private/
+*.jsonl
+!/tests/data/fixtures/*.jsonl
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Local
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

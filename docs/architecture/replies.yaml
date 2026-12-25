@@ -1,0 +1,162 @@
+# Approved wording. The app loads this file; the LLM never writes a reply.
+# Drafted by an AI. A Hindi and a Tamil speaker must check it before submission.
+opening:
+  en: "Hi, this is Dellivery's automated assistant. We could not deliver your {brand} order."
+  hi: "नमस्ते, मैं Dellivery का ऑटोमेटेड असिस्टेंट हूँ। आपका {brand} ऑर्डर डिलीवर नहीं हो पाया।"
+  hinglish: "Namaste, main Dellivery ka automated assistant hoon. Aapka {brand} order deliver nahi ho paya."
+  ta: "வணக்கம், நான் Dellivery-யின் தானியங்கி உதவியாளர். உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை."
+ask_day_slot:
+  en: "Which day suits you, and morning, afternoon or evening?"
+  hi: "किस दिन भेजें, और सुबह, दोपहर या शाम?"
+  hinglish: "Kis din bhejein, aur subah, dopahar ya shaam?"
+  ta: "எந்த நாள் அனுப்பலாம், காலை, மதியம் அல்லது மாலை?"
+ask_day:
+  en: "Which day should we come?"
+  hi: "किस दिन भेजें?"
+  hinglish: "Kis din bhejein?"
+  ta: "எந்த நாள் அனுப்பலாம்?"
+ask_slot:
+  en: "Morning, afternoon or evening?"
+  hi: "सुबह, दोपहर या शाम?"
+  hinglish: "Subah, dopahar ya shaam?"
+  ta: "காலை, மதியம் அல்லது மாலை?"
+ask_address:
+  en: "Please send your house number and street, a nearby landmark and the 6-digit pincode."
+  hi: "कृपया मकान नंबर और गली, पास का लैंडमार्क और 6 अंकों का पिनकोड भेजें।"
+  hinglish: "Ghar ka number aur gali, paas ka landmark aur 6-digit pincode bhej dijiye."
+  ta: "வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம், 6 இலக்க பின்கோடு ஆகியவற்றை அனுப்புங்கள்."
+ask_line1:
+  en: "Please send your house number and street."
+  hi: "कृपया मकान नंबर और गली का नाम भेजें।"
+  hinglish: "Ghar ka number aur gali ka naam bhej dijiye."
+  ta: "வீட்டு எண் மற்றும் தெருவை அனுப்புங்கள்."
+ask_landmark:
+  en: "What is a landmark near you?"
+  hi: "आपके पास का लैंडमार्क क्या है?"
+  hinglish: "Aapke paas ka landmark kya hai?"
+  ta: "அருகிலுள்ள அடையாளம் என்ன?"
+ask_pincode:
+  en: "Please send the 6-digit pincode."
+  hi: "कृपया 6 अंकों का पिनकोड भेजें।"
+  hinglish: "6-digit pincode bhej dijiye."
+  ta: "6 இலக்க பின்கோடை அனுப்புங்கள்."
+pincode_not_served:
+  en: "We don't deliver to {pincode}. Is there another pincode for this address?"
+  hi: "हम {pincode} पर डिलीवरी नहीं करते। क्या इस पते का कोई और पिनकोड है?"
+  hinglish: "Hum {pincode} par delivery nahi karte. Kya is address ka koi aur pincode hai?"
+  ta: "{pincode} பகுதிக்கு நாங்கள் டெலிவரி செய்வதில்லை. இந்த முகவரிக்கு வேறு பின்கோடு உள்ளதா?"
+ask_cod:
+  en: "Would you like to pay online, or choose another day?"
+  hi: "ऑनलाइन भुगतान करना चाहेंगे, या कोई और दिन चुनेंगे?"
+  hinglish: "Online pay karenge, ya koi aur din chunenge?"
+  ta: "ஆன்லைனில் செலுத்துகிறீர்களா, அல்லது வேறு நாளைத் தேர்வு செய்கிறீர்களா?"
+ask_refused:
+  en: "Do you still want this order, or should we return it?"
+  hi: "क्या आपको यह ऑर्डर चाहिए, या इसे वापस भेज दें?"
+  hinglish: "Aapko yeh order chahiye, ya wapas bhej dein?"
+  ta: "இந்த ஆர்டர் வேண்டுமா, அல்லது திருப்பி அனுப்பலாமா?"
+confirm_slot:
+  en: "{date}, {slot}. Is that correct?"
+  hi: "{date}, {slot}। क्या यह सही है?"
+  hinglish: "{date}, {slot}. Sahi hai?"
+  ta: "{date}, {slot}. சரியா?"
+offer_sunday:
+  en: "We don't deliver on Sundays. Shall we come on {date}, {slot}?"
+  hi: "रविवार को डिलीवरी नहीं होती। क्या {date}, {slot} को भेजें?"
+  hinglish: "Sunday ko delivery nahi hoti. Kya {date}, {slot} ko bhejein?"
+  ta: "ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. {date}, {slot} அனுப்பலாமா?"
+offer_window:
+  en: "We can only book up to 3 days ahead. Shall we come on {date}, {slot}?"
+  hi: "हम केवल 3 दिन आगे तक की डिलीवरी तय कर सकते हैं। क्या {date}, {slot} को भेजें?"
+  hinglish: "Hum sirf 3 din aage tak book kar sakte hain. Kya {date}, {slot} ko bhejein?"
+  ta: "3 நாட்களுக்குள் மட்டுமே பதிவு செய்ய முடியும். {date}, {slot} அனுப்பலாமா?"
+confirm_address:
+  en: "New address: {line1}, near {landmark}, {pincode}. Is that correct?"
+  hi: "नया पता: {line1}, {landmark} के पास, {pincode}। क्या यह सही है?"
+  hinglish: "Naya address: {line1}, {landmark} ke paas, {pincode}. Sahi hai?"
+  ta: "புதிய முகவரி: {line1}, {landmark} அருகில், {pincode}. சரியா?"
+confirm_prepaid:
+  en: "Shall we switch this order to online payment? Dellivery will send you a payment link."
+  hi: "क्या इस ऑर्डर को ऑनलाइन भुगतान में बदल दें? Dellivery आपको पेमेंट लिंक भेजेगा।"
+  hinglish: "Kya is order ko online payment mein badal dein? Dellivery aapko payment link bhejega."
+  ta: "இந்த ஆர்டரை ஆன்லைன் கட்டணத்திற்கு மாற்றலாமா? Dellivery உங்களுக்குக் கட்டண இணைப்பை அனுப்பும்."
+confirm_return:
+  en: "Shall we return this order?"
+  hi: "क्या यह ऑर्डर वापस भेज दें?"
+  hinglish: "Kya yeh order wapas bhej dein?"
+  ta: "இந்த ஆர்டரைத் திருப்பி அனுப்பலாமா?"
+confirm_not_ordered:
+  en: "Someone at home may have ordered it. Shall we return this order?"
+  hi: "हो सकता है घर में किसी और ने ऑर्डर किया हो। क्या यह ऑर्डर वापस भेज दें?"
+  hinglish: "Ho sakta hai ghar mein kisi aur ne order kiya ho. Kya yeh order wapas bhej dein?"
+  ta: "வீட்டில் வேறு யாராவது ஆர்டர் செய்திருக்கலாம். இந்த ஆர்டரைத் திருப்பி அனுப்பலாமா?"
+done_reattempt:
+  en: "Booked. We will attempt delivery on {date}, {slot}."
+  hi: "हो गया। हम {date}, {slot} को डिलीवरी की कोशिश करेंगे।"
+  hinglish: "Ho gaya. Hum {date}, {slot} ko delivery ki koshish karenge."
+  ta: "பதிவு செய்யப்பட்டது. {date}, {slot} டெலிவரி செய்ய முயற்சிப்போம்."
+done_address:
+  en: "Your address has been updated."
+  hi: "आपका पता अपडेट हो गया है।"
+  hinglish: "Aapka address update ho gaya hai."
+  ta: "உங்கள் முகவரி புதுப்பிக்கப்பட்டது."
+done_prepaid:
+  en: "Your order is now set to online payment. Dellivery will send the payment link."
+  hi: "आपका ऑर्डर अब ऑनलाइन भुगतान पर है। Dellivery पेमेंट लिंक भेजेगा।"
+  hinglish: "Aapka order ab online payment par hai. Dellivery payment link bhejega."
+  ta: "உங்கள் ஆர்டர் ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது. Dellivery கட்டண இணைப்பை அனுப்பும்."
+done_return:
+  en: "The order will be returned."
+  hi: "ऑर्डर वापस भेज दिया जाएगा।"
+  hinglish: "Order wapas bhej diya jayega."
+  ta: "ஆர்டர் திருப்பி அனுப்பப்படும்."
+done_opt_out:
+  en: "Done. We won't message you again."
+  hi: "ठीक है। अब हम आपको मैसेज नहीं करेंगे।"
+  hinglish: "Theek hai. Ab hum aapko message nahi karenge."
+  ta: "சரி. இனி உங்களுக்குச் செய்தி அனுப்ப மாட்டோம்."
+write_unknown:
+  en: "We have noted this and will confirm shortly."
+  hi: "हमने यह नोट कर लिया है और जल्द ही पुष्टि करेंगे।"
+  hinglish: "Humne yeh note kar liya hai aur jaldi confirm karenge."
+  ta: "இதைக் குறித்துக்கொண்டோம். விரைவில் உறுதிப்படுத்துவோம்."
+no_offer:
+  en: "I can't offer that. I can arrange another delivery or a return. Which would you like?"
+  hi: "मैं यह नहीं दे सकता। दोबारा डिलीवरी या वापसी करवा सकता हूँ। क्या चाहेंगे?"
+  hinglish: "Yeh main offer nahi kar sakta. Dobara delivery ya return karwa sakta hoon. Kya chahenge?"
+  ta: "அதை என்னால் வழங்க முடியாது. மீண்டும் டெலிவரி அல்லது திருப்பி அனுப்புதல், எது வேண்டும்?"
+off_topic:
+  en: "I can only help with your {brand} delivery."
+  hi: "मैं केवल आपके {brand} ऑर्डर की डिलीवरी में मदद कर सकता हूँ।"
+  hinglish: "Main sirf aapke {brand} order ki delivery mein madad kar sakta hoon."
+  ta: "உங்கள் {brand} ஆர்டரின் டெலிவரி குறித்து மட்டுமே என்னால் உதவ முடியும்."
+polite_close:
+  en: "Sorry for the trouble. If you need help with this order, contact {desk_contact}."
+  hi: "परेशानी के लिए खेद है। इस ऑर्डर में मदद चाहिए तो {desk_contact} पर संपर्क करें।"
+  hinglish: "Pareshani ke liye maaf kijiye. Is order mein madad chahiye toh {desk_contact} par contact karein."
+  ta: "சிரமத்திற்கு மன்னிக்கவும். இந்த ஆர்டருக்கு உதவி தேவைப்பட்டால் {desk_contact} தொடர்பு கொள்ளுங்கள்."
+to_desk:
+  en: "Our team will take this up with you."
+  hi: "हमारी टीम इस बारे में आपसे बात करेगी।"
+  hinglish: "Hamari team is baare mein aapse baat karegi."
+  ta: "எங்கள் குழு இது குறித்து உங்களைத் தொடர்புகொள்ளும்."
+unclear:
+  en: "Sorry, I didn't understand."
+  hi: "माफ़ कीजिए, मैं समझ नहीं पाया।"
+  hinglish: "Maaf kijiye, main samajh nahi paya."
+  ta: "மன்னிக்கவும், எனக்குப் புரியவில்லை."
+ask_change:
+  en: "What should I change?"
+  hi: "क्या बदलना है?"
+  hinglish: "Kya badalna hai?"
+  ta: "எதை மாற்ற வேண்டும்?"
+answer_order:
+  en: "It is your {brand} order: {item}. Amount due: ₹{amount}."
+  hi: "यह आपका {brand} ऑर्डर है: {item}। देय राशि: ₹{amount}।"
+  hinglish: "Yeh aapka {brand} order hai: {item}. Amount: ₹{amount}."
+  ta: "இது உங்கள் {brand} ஆர்டர்: {item}. செலுத்த வேண்டிய தொகை: ₹{amount}."
+reminder:
+  en: "A reminder about your {brand} order."
+  hi: "आपके {brand} ऑर्डर के बारे में याद दिला रहे हैं।"
+  hinglish: "Aapke {brand} order ke baare mein ek reminder."
+  ta: "உங்கள் {brand} ஆர்டர் குறித்த நினைவூட்டல்."
