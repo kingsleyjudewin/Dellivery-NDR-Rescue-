@@ -5,16 +5,17 @@ The console answers three questions: what needs me, what happened, and is it wor
 ## Screens
 | Route | Requested screens covered | Content |
 |---|---|---|
-| /desk | 1, 2 | Summary strip, then the inbox |
-| /desk/cases/:id | 3, 4, 5 | Conversation, details, writes, takeover, timeline |
-| /desk/results | 6 | Rates by reason, language, and agent or desk |
+| /desk | 1 | Command center: figures, needs-you, latest activity, seven days, reason and language |
+| /desk?view=all (or needs_you, waiting, rescued, closed) | 2 | Shipments |
+| /desk/cases/:id | 3, 4, 5 | Conversation, takeover, timeline, recovery, shipment, TMS writes |
+| /desk/results | 6 | Analytics: rates by reason, language, and agent or desk |
 | /c/:token | | Customer chat page |
 
-**Summary strip:** needs you, contacted, rescues booked, cost per rescue. Each number opens the matching list.
+**Figures:** failed deliveries, contacted, closed, rescues booked, rescue rate, possible saving. Each opens the matching list.
 
-**Inbox tabs:** Needs you, Waiting, Rescued, Closed. Columns: AWB, brand, reason, language, status in words, attempt, waiting since, owner. Order: second attempts first, then oldest. Filters: reason, language, brand, date. Search by AWB.
+**Shipments:** columns AWB, brand, reason, language, status in words, attempt, handled by, last activity; sortable over the rows loaded. Order from the server: second attempts first, then oldest. Filters: reason, language, brand, date. Search by AWB from any page.
 
-**Case page:** messages in the centre with intent under each customer message. On the right: shipment, collected details, write status and actions. Below: timeline. The takeover button is fixed at the bottom.
+**Case page:** messages with intent under each customer message, takeover controls directly under them, then the timeline. On the right: recovery details, shipment, TMS writes and actions. Return and stop-messages ask for confirmation.
 
 | Situation | Display |
 |---|---|
@@ -28,7 +29,7 @@ There are no confidence percentages. The page shows "Understood", "Asked again" 
 
 **Data:** TanStack Query polls the inbox every 10 seconds and an open case every 3. Each page has one endpoint. Server state is never copied into another store. Every rule is enforced by the API; a disabled button is only a courtesy.
 
-**Style:** system font, 14 px table text, neutral greys and one blue accent. Red, amber and green mean status only, always with words. Under 768 px the table becomes cards and the details move below the conversation.
+**Style:** see `docs/design-system.md`. Status is a dot with words. Below 1280 px the table becomes cards.
 
 ## Metrics
 Window: NDRs with `attempted_at` in the chosen dates, IST. Eval traffic is excluded. All are live queries. **Count NDRs, not cases:** a chain of linked cases counts once, using its latest outcome, and an `after_close` desk case adds nothing.

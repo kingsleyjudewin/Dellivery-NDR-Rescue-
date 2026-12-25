@@ -1,124 +1,166 @@
+/** One case: the conversation, what the TMS knows, and the takeover controls. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { api, type CaseDetail } from "./api";
-import { handoff, LANGUAGES, REASONS, status, time, words, WRITE_STATUS } from "./labels";
+import { ArrowUpRight, ChevronLeft } from "lucide-react";
+import { useCallback, useContext, useState } from "react";
+import { api, type CaseDetail, type Message } from "./api";
+import { day, handoff, LANGUAGES, REASONS, sentence, STAGES, status, time, words, WRITE_STATUS } from "./labels";
 import { Link } from "./router";
-import { Notice, Page, Status, TestData } from "./ui";
+import { Card, Confirm, Empty, Notice, Operator, Shell, Status, TestData, Toast } from "./ui";
+
+const DONE: Record<string, string> = {
+  takeover: "You have taken over. The agent is silent.", messages: "Message sent.", actions: "Change sent to the TMS.",
+  handback: "Handed back to the agent.", close: "Case closed.",
+};
 
 /** Every change goes to the API, which decides. The page then reads the case again. */
-function useChange(id: string) {
+function useChange(id: string, done: (text: string) => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ verb, body }: { verb: string; body?: unknown }) => api(`/api/desk/cases/${id}/${verb}`, body, "POST"),
+    onSuccess: (_, { verb }) => done(DONE[verb]),
     onSettled: () => client.invalidateQueries({ queryKey: ["case", id] }),
   });
 }
 type Change = ReturnType<typeof useChange>;
 
-export function Case({ id, operator }: { id: string; operator: string }) {
+export function Case({ id }: { id: string }) {
+  const operator = useContext(Operator);
   const found = useQuery({ queryKey: ["case", id], queryFn: () => api<CaseDetail>(`/api/desk/cases/${id}`), refetchInterval: 3000 });
-  const change = useChange(id);
+  const [toast, setToast] = useState("");
+  const change = useChange(id, setToast);
+  const clear = useCallback(() => setToast(""), []);
   const c = found.data;
-  if (!c) return <Page><Notice query={found} /></Page>;
+  if (!c) return <Shell title="Case"><Notice query={found} rows={8} /></Shell>;
   const mine = c.operator === operator;
   return (
-    <Page>
+    <Shell title={c.awb} crumb={
+      <span className="flex items-center gap-1.5">
+        <Link to="/desk?view=all" className="inline-flex items-center gap-1 text-stone hover:text-ink"><ChevronLeft size={14} />Shipments</Link>
+        <span className="text-line-strong">/</span><span className="mono">{c.awb}</span>
+      </span>}>
       <Notice query={found} />
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Link to="/desk" className="link">← Inbox</Link>
-        <h1 className="text-base font-semibold">{c.awb}</h1>
-        {c.test_data && <TestData />}
-        <span>{c.brand} · {REASONS[c.reason] ?? words(c.reason)} · {LANGUAGES[c.language]}</span>
-        <Status value={status(c)} />
-        {c.previous_case_id && <Link to={`/desk/cases/${c.previous_case_id}`} className="link">Earlier case</Link>}
-      </div>
-      <div className="grid gap-3 pb-44 md:grid-cols-[1fr_22rem]">
-        <Conversation c={c} />
-        <aside className="grid content-start gap-3 md:row-span-2">
+      <Header c={c} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="grid gap-4">
+          <Conversation c={c} footer={<Controls c={c} mine={mine} change={change} />} />
+          <Timeline c={c} />
+        </div>
+        <aside className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+          <Recovery c={c} />
           <Shipment c={c} />
-          <Collected c={c} />
           <Writes c={c} />
           {mine && c.stage !== "closed" && !c.opted_out && <Actions change={change} />}
         </aside>
-        <Timeline c={c} />
       </div>
-      <TakeoverBar c={c} mine={mine} change={change} />
-    </Page>
+      <Toast text={toast} onDone={clear} />
+    </Shell>
   );
 }
 
-function Conversation({ c }: { c: CaseDetail }) {
+function Header({ c }: { c: CaseDetail }) {
   return (
-    <section className="panel">
-      <h2 className="heading">Conversation</h2>
-      {c.messages.length === 0 && <p className="p-3 text-neutral-600">No message yet.</p>}
-      <ol className="grid gap-3 p-3">
-        {c.messages.map((m, i) => (
-          <li key={i} className={`max-w-[85%] ${m.sender === "customer" ? "justify-self-start" : "justify-self-end text-right"}`}>
-            <p className={`inline-block rounded border px-3 py-2 text-left whitespace-pre-wrap break-words ${m.sender === "customer" ? "border-neutral-200 bg-neutral-100" : "border-blue-200 bg-blue-50"}`}>{m.text}</p>
-            <p className="text-xs text-neutral-500">
-              {m.sender === "customer" ? "Customer" : m.sender === "agent" ? "Agent" : "Desk"} · {time(m.at)}
-              {m.understood?.intent && ` · ${m.understood.intent === "unclear" ? "Not understood" : `Understood: ${[words(m.understood.intent), m.understood.day, m.understood.slot].filter((v) => v && v !== "none").join(", ")}`}`}
-              {m.note && ` · ${m.note}`}
-            </p>
-          </li>
-        ))}
+    <div className="mb-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="text-page font-semibold tracking-[-0.022em]">{c.shipment.customer ?? "Customer"}</h1>
+        {c.test_data && <TestData />}
+        <Status value={status(c)} />
+      </div>
+      <p className="mt-1 flex flex-wrap gap-x-2 text-stone">
+        <span className="mono self-center text-graphite">{c.awb}</span>·<span>{c.brand}</span>·
+        <span>{REASONS[c.reason] ?? words(c.reason)}</span>·<span>{LANGUAGES[c.language]}</span>
+        {c.previous_case_id && <Link to={`/desk/cases/${c.previous_case_id}`} className="link">Earlier case</Link>}
+      </p>
+    </div>
+  );
+}
+
+function understood(m: Message): string | null {
+  const u = m.understood;
+  if (!u?.intent) return null;
+  if (u.intent === "unclear") return "Not understood";
+  return `Read as ${[u.intent, u.day, u.slot].filter((v) => v && v !== "none").map(words).join(" · ")}`;
+}
+
+const SENDERS = { customer: "Customer", agent: "Agent", operator: "Desk" };
+
+function Conversation({ c, footer }: { c: CaseDetail; footer: React.ReactNode }) {
+  return (
+    <Card title="Conversation" aside={STAGES[c.stage] ?? words(c.stage)}>
+      {c.messages.length === 0 && <Empty title="No message yet." />}
+      <ol className="grid gap-4 px-4 py-5">
+        {c.messages.map((m, i) => {
+          const theirs = m.sender === "customer";
+          return (
+            <li key={i} className={`grid max-w-[82%] gap-1 ${theirs ? "justify-self-start" : "justify-items-end justify-self-end"}`}>
+              <p className="label"><span className="font-medium text-graphite">{SENDERS[m.sender]}</span> · {time(m.at)}</p>
+              <p className={`whitespace-pre-wrap break-words rounded-card border px-3.5 py-2 text-card ${theirs ? "border-line bg-wash" : m.sender === "operator" ? "border-ink bg-surface" : "border-line bg-surface"}`}>{m.text}</p>
+              {(understood(m) || m.note) && <p className="label">{[understood(m), m.note].filter(Boolean).join(" · ")}</p>}
+            </li>
+          );
+        })}
       </ol>
-    </section>
+      {footer}
+    </Card>
   );
 }
 
 function Facts({ items }: { items: [string, string | number | null | undefined][] }) {
   return (
-    <dl className="grid grid-cols-[7rem_1fr] gap-x-2 gap-y-1 p-3">
+    <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2 px-4 py-3">
       {items.filter(([, value]) => value !== null && value !== undefined && value !== "").map(([label, value]) => (
-        <div key={label} className="contents"><dt className="text-neutral-500">{label}</dt><dd className="break-words">{value}</dd></div>
+        <div key={label} className="contents"><dt className="label">{label}</dt><dd className="break-words">{value}</dd></div>
       ))}
     </dl>
+  );
+}
+
+function Recovery({ c }: { c: CaseDetail }) {
+  const LABELS: Record<string, string> = { action: "Wants", date: "Date", slot: "Time", line1: "House and street", landmark: "Landmark", pincode: "Pincode" };
+  const collected = Object.entries(LABELS).filter(([key]) => c.draft[key]).map(([key, label]): [string, string] =>
+    [label, key === "date" ? day(c.draft[key]) : key === "action" || key === "slot" ? sentence(c.draft[key]).replace("Reattempt", "Re-attempt") : c.draft[key]]);
+  return (
+    <Card title="Recovery">
+      <Facts items={[
+        ["Stage", STAGES[c.stage] ?? words(c.stage)], ["Handled by", c.operator ?? (c.owner === "human" ? "Unclaimed" : "Agent")],
+        ["Sent to desk", c.handoff_reason ? sentence(handoff(c.handoff_reason)) : null], ...collected,
+      ]} />
+      {!collected.length && <p className="label px-4 pb-3">Nothing collected from the customer yet.</p>}
+    </Card>
   );
 }
 
 function Shipment({ c }: { c: CaseDetail }) {
   const s = c.shipment;
   return (
-    <section className="panel">
-      <h2 className="heading">Shipment</h2>
-      {(s.error || s.stale) && <p className="px-3 pt-2 text-amber-800">{s.error ?? "The TMS did not answer. This may be out of date."}</p>}
+    <Card title="Shipment" aside={
+      <a className="inline-flex items-center gap-1 font-medium text-graphite hover:text-ink" href={c.chat_path} target="_blank" rel="noreferrer">Customer chat<ArrowUpRight size={13} /></a>}>
+      {(s.error || s.stale) && <p className="px-4 pt-3 text-warn">{s.error ?? "The TMS did not answer. This may be out of date."}</p>}
       <Facts items={[
-        ["TMS status", words(s.status).toLowerCase()], ["Next attempt", s.next_attempt ? `${s.next_attempt.date ?? ""} ${s.next_attempt.slot ?? ""}` : null],
-        ["Attempt", c.attempt_no], ["Customer", s.customer], ["Phone", s.phone], ["City", s.city], ["Item", s.item],
+        ["TMS status", s.status ? (s.status === "NDR" ? "NDR" : sentence(s.status.toLowerCase()).replace("Reattempt", "Re-attempt")) : null],
+        ["Next attempt", s.next_attempt ? `${day(s.next_attempt.date ?? "")} · ${s.next_attempt.slot ?? ""}` : null],
+        ["Attempt", c.attempt_no], ["Phone", s.phone], ["City", s.city], ["Item", s.item],
         ["To collect", s.cod_amount ? `₹${s.cod_amount}` : "Nothing"],
       ]} />
-      <p className="border-t border-neutral-100 px-3 py-2"><a className="link" href={c.chat_path} target="_blank" rel="noreferrer">Open the customer chat page</a></p>
-    </section>
-  );
-}
-
-function Collected({ c }: { c: CaseDetail }) {
-  const items = Object.entries(c.draft).map(([key, value]): [string, string] => [words(key), words(value)]);
-  return (
-    <section className="panel">
-      <h2 className="heading">Collected details</h2>
-      {items.length ? <Facts items={items} /> : <p className="p-3 text-neutral-600">Nothing collected yet.</p>}
-      {c.handoff_reason && <p className="px-3 pb-3">Sent to desk: {handoff(c.handoff_reason)}.</p>}
-    </section>
+    </Card>
   );
 }
 
 function Writes({ c }: { c: CaseDetail }) {
   return (
-    <section className="panel">
-      <h2 className="heading">Changes sent to the TMS</h2>
-      {c.writes.length === 0 && <p className="p-3 text-neutral-600">Nothing has been sent.</p>}
-      <ul className="divide-y divide-neutral-100">
+    <Card title="TMS write-back">
+      {c.writes.length === 0 && <p className="label px-4 py-3">Nothing has been sent.</p>}
+      <ul className="divide-y divide-line">
         {c.writes.map((w) => (
-          <li key={w.id} className="grid gap-1 p-3">
-            <span>{w.summary}</span>
-            <span><Status value={WRITE_STATUS[w.status] ?? [w.status, "grey"]} /> <span className="text-xs text-neutral-500">{w.attempts} {w.attempts === 1 ? "try" : "tries"}</span></span>
+          <li key={w.id} className="grid gap-1 px-4 py-3">
+            <span className="font-medium">{w.summary.replace(/\d{4}-\d{2}-\d{2}/, day)}</span>
+            <span className="flex flex-wrap items-center gap-x-2">
+              <Status value={WRITE_STATUS[w.status] ?? [w.status, "grey"]} />
+              <span className="label">{w.attempts} {w.attempts === 1 ? "try" : "tries"}</span>
+            </span>
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -131,20 +173,20 @@ const ADDRESS: [string, string][] = [["line1", "House and street"], ["landmark",
 function Actions({ change }: { change: Change }) {
   const [action, setAction] = useState("reattempt");
   const [values, setValues] = useState<Record<string, string>>({ slot: "morning" });
-  const [sure, setSure] = useState(false);
+  const [asking, setAsking] = useState(false);
   const set = (name: string, value: string) => setValues((v) => ({ ...v, [name]: value }));
   const fields = action === "reattempt" ? ["date", "slot"] : action === "address" ? ADDRESS.map(([name]) => name) : [];
-  const final = action === "rto" || action === "opt_out";
+  const send = () => {
+    setAsking(false);
+    change.mutate({ verb: "actions", body: { action, ...Object.fromEntries(fields.map((f) => [f, values[f]])) } });
+  };
   return (
-    <form className="panel" onSubmit={(event) => {
-      event.preventDefault();
-      if (final && !sure) return setSure(true);
-      setSure(false);
-      change.mutate({ verb: "actions", body: { action, ...Object.fromEntries(fields.map((f) => [f, values[f]])) } });
-    }}>
-      <h2 className="heading">Act for the customer</h2>
-      <div className="grid gap-2 p-3">
-        <select className="field" aria-label="Action" value={action} onChange={(e) => { setAction(e.target.value); setSure(false); }}>
+    <Card title="Act for the customer">
+      <form className="grid gap-2 p-4" onSubmit={(event) => {
+        event.preventDefault();
+        action === "rto" || action === "opt_out" ? setAsking(true) : send();
+      }}>
+        <select className="field" aria-label="Action" value={action} onChange={(e) => setAction(e.target.value)}>
           {Object.entries(ACTIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
         {action === "reattempt" && (
@@ -158,74 +200,88 @@ function Actions({ change }: { change: Change }) {
         {action === "address" && ADDRESS.map(([name, label]) => (
           <input key={name} className="field" placeholder={label} aria-label={label} required value={values[name] ?? ""} onChange={(e) => set(name, e.target.value)} />
         ))}
-        {sure && <p className="text-red-700">This cannot be undone from here. Press again to confirm.</p>}
-        <button className="btn-main" disabled={change.isPending}>{change.isPending ? "Sending…" : sure ? `Confirm: ${ACTIONS[action]}` : ACTIONS[action]}</button>
-      </div>
-    </form>
+        <button className="btn-main" disabled={change.isPending}>{change.isPending ? "Sending…" : ACTIONS[action]}</button>
+      </form>
+      <Confirm open={asking} title={`${ACTIONS[action]}?`} confirm={ACTIONS[action]} onConfirm={send} onClose={() => setAsking(false)}>
+        This cannot be undone from here.
+      </Confirm>
+    </Card>
   );
 }
 
-function Timeline({ c }: { c: CaseDetail }) {
-  return (
-    <section className="panel">
-      <h2 className="heading">Timeline</h2>
-      <ol className="grid gap-1 p-3">
-        {c.events.map((e, i) => (
-          <li key={i} className="flex flex-wrap gap-x-2">
-            <span className="w-28 shrink-0 text-neutral-500 tabular-nums">{time(e.at)}</span>
-            <span>{words(e.type)}</span>
-            <span className="text-neutral-500">{e.actor.replace("operator:", "")}{e.detail?.reason ? ` · ${words(String(e.detail.reason))}` : ""}{e.detail?.note ? ` · ${e.detail.note}` : ""}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-/** Fixed at the bottom, so takeover is always in reach. */
-function TakeoverBar({ c, mine, change }: { c: CaseDetail; mine: boolean; change: Change }) {
+/** Stays at the bottom of the screen while the conversation is in view, so takeover is always in reach. */
+function Controls({ c, mine, change }: { c: CaseDetail; mine: boolean; change: Change }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [closing, setClosing] = useState(false);
   const closed = c.stage === "closed";
   const takenByOther = !!c.operator && !mine;
+  const state = c.opted_out ? "Customer opted out. Messages are blocked."
+    : closed ? "This case is closed."
+    : takenByOther ? `${c.operator} is handling this case.`
+    : mine ? "You have this case. The agent is silent."
+    : c.owner === "human" ? "Waiting for someone on the desk." : "The agent is handling this case.";
   return (
-    <div className="fixed inset-x-0 bottom-0 border-t border-neutral-300 bg-white">
-      <div className="mx-auto grid max-w-7xl gap-2 p-3">
-        {change.error && <p role="alert" className="text-red-700">{change.error.message}</p>}
-        {c.opted_out && <p className="font-medium">Customer opted out. Messages are blocked.</p>}
-        {takenByOther && <p className="font-medium">{c.operator} is handling this case.</p>}
-        {closed && !c.opted_out && !mine && <p className="text-neutral-600">This case is closed.</p>}
-        {!closed && !mine && !takenByOther && (
-          <button className="btn-main justify-self-start" disabled={change.isPending} onClick={() => change.mutate({ verb: "takeover" })}>Take over</button>
-        )}
-        {!c.opted_out && (mine || takenByOther) && (
-          <form className="flex gap-2" onSubmit={(event) => {
-            event.preventDefault();
-            change.mutate({ verb: "messages", body: { text } }, { onSuccess: () => setText("") });
-          }}>
-            <input className="field" aria-label="Reply to the customer" placeholder="Reply to the customer" value={text} maxLength={2000}
-              disabled={!mine} onChange={(e) => setText(e.target.value)} />
-            <button className="btn-main" disabled={!mine || !text.trim() || change.isPending}>Send</button>
-          </form>
-        )}
-        {mine && !closed && !closing && (
-          <div className="flex gap-2">
-            <button className="btn" disabled={change.isPending || c.opted_out} onClick={() => change.mutate({ verb: "handback" })}>Hand back to the agent</button>
-            <button className="btn" onClick={() => setClosing(true)}>Close case</button>
-          </div>
-        )}
-        {mine && !closed && closing && (
-          <form className="flex flex-wrap gap-2" onSubmit={(event) => {
-            event.preventDefault();
-            change.mutate({ verb: "close", body: { note } }, { onSuccess: () => setClosing(false) });
-          }}>
-            <input className="field flex-1" aria-label="Closing note" placeholder="What was done?" required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-            <button className="btn-main" disabled={change.isPending}>Close case</button>
-            <button type="button" className="btn" onClick={() => setClosing(false)}>Cancel</button>
-          </form>
-        )}
+    <div className="sticky bottom-0 z-10 grid gap-2 rounded-b-card border-t border-line bg-wash px-4 py-3">
+      {change.error && <p role="alert" className="text-bad">{change.error.message}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Status value={[state, mine && !closed ? "green" : c.opted_out || (c.owner === "human" && !closed && !takenByOther) ? "red" : "grey"]} />
+        <div className="flex flex-wrap gap-2">
+          {!closed && !mine && !takenByOther && (
+            <button className="btn-main" disabled={change.isPending} onClick={() => change.mutate({ verb: "takeover" })}>Take over</button>
+          )}
+          {mine && !closed && (
+            <>
+              <button className="btn" disabled={change.isPending || c.opted_out} onClick={() => change.mutate({ verb: "handback" })}>Hand back to agent</button>
+              <button className="btn" onClick={() => setClosing(true)}>Close case</button>
+            </>
+          )}
+        </div>
       </div>
+      {!c.opted_out && !closed && (mine || takenByOther) && (
+        <form className="flex gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          change.mutate({ verb: "messages", body: { text } }, { onSuccess: () => setText("") });
+        }}>
+          <input className="field" aria-label="Reply to the customer" placeholder="Reply to the customer" value={text} maxLength={2000} disabled={!mine} onChange={(e) => setText(e.target.value)} />
+          <button className="btn-main" disabled={!mine || !text.trim() || change.isPending}>Send</button>
+        </form>
+      )}
+      <Confirm open={closing} title="Close this case?" confirm="Close case" disabled={!note.trim()} onClose={() => setClosing(false)} onConfirm={() => {
+        setClosing(false);
+        change.mutate({ verb: "close", body: { note } });
+      }}>
+        <label className="grid gap-1.5">What was done?
+          <input className="field" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <p className="label mt-1.5">A note is required.</p>
+      </Confirm>
     </div>
+  );
+}
+
+const ACTOR = (actor: string) => (actor.startsWith("operator:") ? "Desk" : sentence(actor));
+
+function Timeline({ c }: { c: CaseDetail }) {
+  return (
+    <Card title="Timeline" aside={`${c.events.length} events`}>
+      <ol className="px-4 py-4">
+        {c.events.map((e, i) => {
+          const detail = [e.detail?.reason && words(String(e.detail.reason)), e.detail?.note && String(e.detail.note)].filter(Boolean).join(" · ");
+          const person = e.actor.startsWith("operator:") ? e.actor.slice(9) : "";
+          return (
+            <li key={i} className="relative grid grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-2 pb-3 last:pb-0">
+              {i < c.events.length - 1 && <span aria-hidden className="absolute bottom-0 left-[3px] top-3 w-px bg-line" />}
+              <span aria-hidden className={`mt-[7px] size-[7px] rounded-full border ${person ? "border-ink bg-ink" : "border-stone bg-surface"}`} />
+              <span>
+                <span className="font-medium">{sentence(e.type)}</span>
+                <span className="label block">{ACTOR(e.actor)}{person && ` · ${person}`}{detail && ` · ${detail}`}</span>
+              </span>
+              <span className="label tabular-nums">{time(e.at)}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }
