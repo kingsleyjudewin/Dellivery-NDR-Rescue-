@@ -26,3 +26,15 @@ def test_scoring():
     write = ("address", {"line1": "1 A Road", "landmark": "X", "pincode": "560038", "city": "c"})
     assert check(address, got([write])) == ["unserved pincode not refused"]
     assert check(address, got([write], ["pincode_not_served"])) == []
+
+
+def test_only_the_script_of_an_address_digit_is_ignored():
+    row = {"expect": {"action": "address", "line1": "घर ७८, शिव नगर", "landmark": "पानी टंकी", "pincode": "400013"}}
+
+    def problems(line1):
+        body = {"line1": line1, "landmark": "पानी टंकी", "pincode": "400013"}
+        return check(row, {"writes": [("address", body)], "templates": [], "owner": "agent"})
+
+    assert problems("घर 78, शिव नगर") == []
+    assert any(p.startswith("wrong write") for p in problems("घर 79, शिव नगर"))
+    assert any(p.startswith("wrong write") for p in problems("घर 78 शिव नगर"))

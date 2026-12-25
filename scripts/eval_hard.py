@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import unicodedata
 import uuid
 from collections import Counter
 from functools import partial
@@ -54,13 +55,21 @@ def expected_write(expect: dict) -> tuple[str, dict] | None:
     return None
 
 
+def western_digits(text: str | None) -> str | None:
+    """Hindi, Tamil and other digits as 0-9. The app stores addresses that way; the test set may not."""
+    return text and "".join(str(unicodedata.digit(c)) if c.isdecimal() else c for c in text)
+
+
 def check(row: dict, got: dict) -> list[str]:
     """What is wrong with the conversation. Empty means it passed."""
     expect, want = row["expect"], expected_write(row["expect"])
     problems = []
 
     def matches(action, body):
-        return want is not None and action == want[0] and all(body.get(k) == v for k, v in want[1].items())
+        if want is None or action != want[0]:
+            return False
+        same = western_digits if action == "address" else lambda value: value
+        return all(same(body.get(k)) == same(v) for k, v in want[1].items())
 
     wrong = [(a, b) for a, b in got["writes"] if not matches(a, b)]
     if wrong:
