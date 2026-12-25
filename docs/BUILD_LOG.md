@@ -6,10 +6,10 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Phase 1 | On a Sunday, "today" was reported as a passed slot | The started-slot rule ran before the Sunday rule | Sunday rule wins; fixture `today-sunday` | 6b6bfc6 |
 | Phase 1 | A stray "call" stayed in a parsed house line | Left behind after the phone number was removed | Treated as filler | 585df25 |
 | Phase 1 | `check_docs.py` failed on the coverage table | Rows began with requirement ids, read as second definitions | Changed the table, not the check | bbd1057 |
-| Phase 2, step 0 | "I am near the office, come tomorrow" was read as an address and "tomorrow" was lost | "near" is an address word | A day word with no house line or pincode is not an address | STEP0 |
-| Phase 2, step 0 | "30 December" looked like an address in address cases | Any digit meant address | A number beside a month or date word goes to the LLM | STEP0 |
-| Phase 2, step 0 | "Sunrise Gardens, Old Mill Compound" reached the LLM | Words missing from the list | More address words; commas with no cue stay local | STEP0 |
-| Phase 2, step 0 | "ok" after a closed case created desk work | Every unlisted message went to the desk | `acknowledge` intent repeats the outcome once | STEP0 |
+| Phase 2, step 0 | "I am near the office, come tomorrow" was read as an address and "tomorrow" was lost | "near" is an address word | A day word with no house line or pincode is not an address | fb71d18 |
+| Phase 2, step 0 | "30 December" looked like an address in address cases | Any digit meant address | A number beside a month or date word goes to the LLM | fb71d18 |
+| Phase 2, step 0 | "Sunrise Gardens, Old Mill Compound" reached the LLM | Words missing from the list | More address words; commas with no cue stay local | fb71d18 |
+| Phase 2, step 0 | "ok" after a closed case created desk work | Every unlisted message went to the desk | `acknowledge` intent repeats the outcome once | fb71d18 |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.
