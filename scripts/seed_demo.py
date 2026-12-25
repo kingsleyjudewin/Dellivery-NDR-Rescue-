@@ -15,6 +15,7 @@ import secrets
 import sys
 import time
 from collections import defaultdict
+from datetime import timedelta
 
 sys.path[:0] = [os.path.join(os.path.dirname(__file__), ".."), os.path.dirname(__file__)]
 
@@ -122,14 +123,6 @@ def seed(client: TestClient, pairs) -> None:
                 print(f"  message failed: {response.status_code} {response.json()['error']['code']}")
         print(f"  {number}/{len(pairs)} {ndr['awb']} {row['gold']['action']} ({row['language']})", flush=True)
 
-    # Close one waiting desk case, so that "closed by desk" is shown too.
-    waiting = client.get("/api/desk/cases", params={"view": "needs_you"}).json()["cases"]
-    if len(waiting) > 1:
-        case = waiting[-1]["id"]
-        client.post(f"/api/desk/cases/{case}/takeover")
-        client.post(f"/api/desk/cases/{case}/messages", json={"text": "Test message from the desk."})
-        client.post(f"/api/desk/cases/{case}/close", json={"note": "Test data: closed by the seed script."})
-
     worker = Worker(service, state.settings, desk.tenant, service.now)
 
     async def settle():  # writes the TMS did not answer in time
@@ -139,6 +132,34 @@ def seed(client: TestClient, pairs) -> None:
     for _ in range(3):
         time.sleep(30)
         portal.call(settle)
+    desk_examples(client)
+
+
+def desk_examples(client: TestClient) -> None:
+    """The pilot file has no conversation that needs a person. So the worker's clock is moved forward: the
+    customers who never replied get the reminder, then reach the desk. One of them is then closed from the desk."""
+    from app.worker import Worker
+
+    state = client.app.state
+    for minutes in (46, 92):
+        later = timedelta(minutes=minutes)
+        worker = Worker(state.service, state.settings, state.desk.tenant, lambda: state.service.now() + later)
+        silent_only = """UPDATE cases c SET next_action_at=NULL WHERE next_action_at IS NOT NULL AND EXISTS
+            (SELECT 1 FROM messages m WHERE m.case_id=c.id AND m.sender='customer')"""
+
+        async def timers(worker=worker):
+            async with state.pool.connection() as conn:
+                await conn.execute(silent_only)
+            await worker.timers()
+
+        client.portal.call(timers)
+    client.post("/api/desk/login", json={"operator": "Test operator", "password": state.settings.desk_password})
+    waiting = client.get("/api/desk/cases", params={"view": "needs_you"}).json()["cases"]
+    if len(waiting) > 1:
+        case = waiting[-1]["id"]
+        client.post(f"/api/desk/cases/{case}/takeover")
+        client.post(f"/api/desk/cases/{case}/messages", json={"text": "Test message from the desk."})
+        client.post(f"/api/desk/cases/{case}/close", json={"note": "Test data: closed by the seed script."})
 
 
 def summary(url: str) -> None:

@@ -24,7 +24,9 @@ export function Chat({ token }: { token: string }) {
   });
   const end = useRef<HTMLDivElement>(null);
   const count = found.data?.messages.length ?? 0;
-  useEffect(() => end.current?.scrollIntoView(), [count]);
+  useEffect(() => {
+    end.current?.scrollIntoView(); // braces: newer browsers return a promise here, which is not a cleanup
+  }, [count]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-white">

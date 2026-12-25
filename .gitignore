@@ -24,3 +24,6 @@ web/dist/
 
 # TMS probe output: may hold phone numbers
 tms_probe_report*.json
+
+# May show pilot names and phone numbers
+/screenshots/
