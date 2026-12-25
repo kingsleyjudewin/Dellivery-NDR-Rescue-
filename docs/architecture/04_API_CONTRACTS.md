@@ -3,7 +3,7 @@
 `openapi.yaml` holds the schemas. This file adds behaviour.
 
 ## Evaluation endpoints
-Enabled by `EVAL_ENDPOINTS_ENABLED=true`; otherwise 404. No login, because the contract has none. Request bodies are capped at 4 KB.
+Enabled by `EVAL_ENDPOINTS_ENABLED=true`; otherwise 404. No login, because the contract has none. Request bodies are capped at 16 KB, so that 2,000 characters in any of the four languages fit. Each address may make 60 requests a minute.
 
 ### POST /api/eval/conversations
 1. Hash the key to get the tenant. Store it encrypted, expiring 7 days after last use.

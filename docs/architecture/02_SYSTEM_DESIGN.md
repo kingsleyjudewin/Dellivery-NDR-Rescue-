@@ -23,6 +23,7 @@
 | `tms/writer.py`, `verify.py` | The write protocol | `run(write_id, deadline)` | Create a write without a saved row |
 | `worker.py` | Polling, reminders, retries, purge | `loop()` | Have its own rules |
 | `metrics.py` | Metric queries | `summary(filters)` | Be used for decisions |
+| `logs.py` | Removes keys and numbers from log lines | `setup`, `redact` | |
 | `crypto.py` | Encryption and hashing | `encrypt`, `decrypt`, `phone_hash` | Log inputs |
 
 Allowed direction: `api, worker → cases.service → agent, tms, cases.store → db`. `agent` and `tms` never import each other.

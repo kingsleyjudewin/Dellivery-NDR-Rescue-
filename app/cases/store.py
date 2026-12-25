@@ -336,6 +336,34 @@ async def start(pool, tenant_id: str, ndr: dict, *, phone_hash: str, pii_enc: by
     return case_id, [body for _, body in opening]
 
 
+# ---- tenants: one per TMS key ----
+
+KEY_DAYS = 7  # an evaluator's key is kept this long after its last use
+
+
+async def save_tenant_key(pool, tenant_id: str, key_enc: bytes) -> None:
+    async with pool.connection() as conn:
+        await conn.execute("INSERT INTO tenants(id, label, tms_key_enc, key_expires_at) VALUES (%s,'eval',%s,"
+                           " now() + make_interval(days => %s)) ON CONFLICT (id) DO UPDATE"
+                           " SET tms_key_enc=EXCLUDED.tms_key_enc, key_expires_at=EXCLUDED.key_expires_at",
+                           (tenant_id, key_enc, KEY_DAYS))
+
+
+async def use_tenant_key(pool, tenant_id: str) -> bytes | None:
+    """The encrypted key, pushing its expiry forward. None once it has expired."""
+    async with pool.connection() as conn:
+        row = await _one(conn, "UPDATE tenants SET key_expires_at=now() + make_interval(days => %s)"
+                               " WHERE id=%s AND key_expires_at > now() RETURNING tms_key_enc", (KEY_DAYS, tenant_id))
+    return bytes(row["tms_key_enc"]) if row and row["tms_key_enc"] else None
+
+
+async def drop_unused_tenant(pool, tenant_id: str) -> None:
+    """The TMS refused the key: keep nothing about it."""
+    async with pool.connection() as conn:
+        await conn.execute("DELETE FROM tenants t WHERE id=%s AND NOT EXISTS"
+                           " (SELECT 1 FROM ndrs n WHERE n.tenant_id=t.id)", (tenant_id,))
+
+
 # ---- the desk (its API is Phase 3) ----
 
 async def take_over(pool, case_id, operator: str) -> bool:

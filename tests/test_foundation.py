@@ -5,6 +5,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from app.config import load_settings
@@ -12,12 +13,21 @@ from app.db import apply_schema, open_pool
 from app.main import app
 
 CHECK_SCHEMA = Path(__file__).parents[1] / "docs/architecture/checks/check_schema.py"
+SETTINGS = {"DATABASE_URL": "postgresql://x", "LLM_API_KEY": "k", "ENCRYPTION_KEY": Fernet.generate_key().decode(),
+            "PII_PEPPER": "p", "DESK_CONTACT": "the help desk"}
 
 
 @pytest.mark.parametrize("env", [{}, {"DATABASE_URL": "  "}])
 def test_refuses_to_start_without_the_database_url(env):
     with pytest.raises(RuntimeError, match="DATABASE_URL"):
         load_settings(env)
+
+
+@pytest.mark.parametrize("name", sorted(SETTINGS))
+def test_refuses_to_start_without_each_secret_and_never_prints_them(name):
+    with pytest.raises(RuntimeError, match=name):
+        load_settings({k: v for k, v in SETTINGS.items() if k != name})
+    assert SETTINGS["ENCRYPTION_KEY"] not in repr(load_settings(SETTINGS))
 
 
 def test_app_does_not_start_without_settings(monkeypatch):
@@ -42,6 +52,8 @@ def test_schema_is_applied_once_even_when_two_instances_start(empty_database):
 
 
 def test_healthz_is_200_with_a_database_and_503_without(empty_database, monkeypatch):
+    for name, value in SETTINGS.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setenv("DATABASE_URL", empty_database)
     with TestClient(app) as client:
         response = client.get("/healthz")
