@@ -1,0 +1,66 @@
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from app.agent.privacy import Case, mask, prepare
+from tests.gold import gold_rows
+from tests.test_address import MESSY
+
+FIXTURES = Path(__file__).parent / "data/fixtures/privacy_cases.jsonl"
+CASES = [json.loads(line) for line in FIXTURES.read_text().splitlines()]
+NOT_REACHABLE = Case("CUSTOMER_NOT_REACHABLE")
+
+
+def leaks(masked: str) -> list[str]:
+    """Phone numbers in any spacing, and pincodes."""
+    return re.findall(r"\d(?:[\s\-.()]*\d){6,}|\d{6}", masked)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_fixture(case):
+    got = prepare(case["text"], Case(case["reason_code"], pending=case["pending"], asked=case["asked"]))
+    assert ("llm" if got.masked is not None else "local") == case["route"]
+    assert (got.understanding.intent if got.understanding else None) == case["intent"]
+    for secret in case["must_not_leak"]:
+        assert secret not in (got.masked or "")
+    assert not leaks(got.masked or "")
+
+
+def test_stop_is_a_local_opt_out():
+    for text in ("STOP", "stop", " Stop. "):
+        assert prepare(text, NOT_REACHABLE).understanding.intent == "opt_out"
+
+
+def test_stop_wasting_my_time_is_not_an_opt_out():
+    for case in (NOT_REACHABLE, Case("ADDRESS_ISSUE")):
+        got = prepare("stop wasting my time", case)
+        assert got.understanding is None and got.masked == "stop wasting my time"
+
+
+def test_no_address_written_for_this_project_reaches_the_llm():
+    for text, line1, _landmark, pincode in MESSY.values():
+        if line1 or pincode:
+            for case in (NOT_REACHABLE, Case("ADDRESS_ISSUE")):
+                assert prepare(text, case).masked is None, text
+
+
+def test_stored_name_and_address_are_hidden():
+    case = Case("CUSTOMER_NOT_REACHABLE", customer_name="Asha Testperson", line1="Imaginary Villa")
+    got = mask("this is asha, Asha Testperson, of Imaginary Villa. mail a@b.co", case)
+    assert got == "this is [hidden], [hidden], of [hidden]. mail [email]"
+
+
+def test_gold_messages_leak_nothing():
+    sent = 0
+    for row in gold_rows():
+        case = Case(row["reason_code"])
+        for text in row["customer_turns"]:
+            masked = prepare(text, case).masked
+            if masked is None:
+                continue
+            sent += 1
+            assert not leaks(masked), row["conversation_id"]
+            assert row["gold"].get("line1", "no address") not in masked, row["conversation_id"]
+    assert sent > 100  # the test would prove nothing if every message stayed local

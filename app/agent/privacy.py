@@ -1,0 +1,123 @@
+"""Decides what is handled on this server and what may be sent to the LLM.
+
+Steps: docs/architecture/05_AGENT.md, "Privacy gate". This lowers the risk of personal data
+reaching the LLM. It does not remove it: see "Limits of redaction" there.
+"""
+import re
+from dataclasses import dataclass
+
+from app.agent.address import (VOCAB, AddressParts, has_address_signal, has_phrase, is_phrase, normalise,
+                               parse_address, phrases)
+from app.agent.rules import Understanding
+
+SINGLE_FIELDS = ("line1", "landmark", "pincode")
+CONTROL_PHRASES = ("wants_human", "wants_offer", "refuse")
+NON_ADDRESS_CUES = ("days", "weekdays", "slots", "refuse", "wants_offer", "abuse", "question_words", "wants_human")
+
+# 7 or more digits, however they are spaced: every phone number format, with or without +91.
+LONG_NUMBER = re.compile(r"(?:\(?\+\s*)?\d(?:[\s\-.()]*\d){6,}")
+HANDLE = re.compile(r"\S+@\S+")  # email addresses and UPI ids
+DIGIT_RUN = re.compile(r"\d{4,}")
+
+
+@dataclass(frozen=True)
+class Case:
+    """What the gate needs to know about the conversation."""
+
+    reason_code: str
+    pending: str | None = None       # what we asked the customer to confirm
+    asked: str | None = None         # line1, landmark, pincode, or address for all three
+    draft_action: str | None = None
+    address_confirmed: bool = False
+    customer_name: str | None = None
+    line1: str | None = None         # the address on record
+
+    @property
+    def collecting_address(self) -> bool:
+        issue = self.reason_code == "ADDRESS_ISSUE" and not self.address_confirmed
+        return issue or self.asked in (*SINGLE_FIELDS, "address") or self.draft_action == "address"
+
+
+@dataclass(frozen=True)
+class Prepared:
+    """Either a result worked out here, or masked text for the LLM. Never both."""
+
+    understanding: Understanding | None = None
+    address: AddressParts | None = None
+    masked: str | None = None
+
+
+def prepare(text: str, case: Case) -> Prepared:
+    text = normalise(text)
+    if is_phrase(text, phrases("opt_out_exact")) or has_phrase(text, phrases("opt_out_phrases")):
+        return _local(text, "opt_out")
+    for answer in ("yes", "no"):
+        if is_phrase(text, phrases(answer)):
+            return _local(text, answer if case.pending else "unclear")
+    if case.collecting_address:
+        return _while_collecting(text, case)
+    if has_address_signal(text):
+        return _read_locally(text, case)
+    return Prepared(masked=mask(text, case))
+
+
+def _while_collecting(text: str, case: Case) -> Prepared:
+    if re.search(r"\d", text) or has_phrase(text, phrases("address_words")):
+        return _read_locally(text, case)
+    if has_phrase(text, phrases(*NON_ADDRESS_CUES)):
+        return Prepared(masked=mask(text, case))
+    if case.asked in SINGLE_FIELDS:
+        return _field_answer(text, case.asked)
+    return _local(text, "unclear")
+
+
+def _read_locally(text: str, case: Case) -> Prepared:
+    for intent in CONTROL_PHRASES:
+        if has_phrase(text, phrases(intent)):
+            return _local(text, intent)
+    parts = parse_address(text)
+    day, slot = _day_and_slot(text)
+    whole_text_answers = case.asked in ("line1", "landmark") and not (parts.pincode or parts.bad_pincode or parts.landmark)
+    if whole_text_answers and (day, slot) == ("none", "none"):
+        return _field_answer(text, case.asked)
+    if parts.found:
+        return _local(text, "fix_address", address=parts)
+    if (day, slot) != ("none", "none"):
+        return _local(text, "reschedule", day=day, slot=slot)
+    if has_phrase(text, phrases("address_words")):
+        return _local(text, "fix_address", address=parts)
+    if case.asked in SINGLE_FIELDS:
+        return _field_answer(text, case.asked)
+    return _local(text, "unclear")
+
+
+def _field_answer(text: str, field: str) -> Prepared:
+    """We asked for one part, so the message is that part. A pincode must still be 6 digits."""
+    parts = AddressParts(bad_pincode=True) if field == "pincode" else AddressParts(**{field: text})
+    return _local(text, "fix_address", address=parts)
+
+
+def _day_and_slot(text: str) -> tuple[str, str]:
+    days = ["day_after_tomorrow", "in_3_days", "tomorrow", "today"]  # longest first
+    day = next((d for d in days if has_phrase(text, phrases(f"days.{d}"))), None)
+    day = day or next((d for d in VOCAB["weekdays"] if has_phrase(text, phrases(f"weekdays.{d}"))), "none")
+    slot = next((s for s in VOCAB["slots"] if has_phrase(text, phrases(f"slots.{s}"))), "none")
+    return day, slot
+
+
+def _local(text: str, intent: str, day: str = "none", slot: str = "none", address: AddressParts | None = None) -> Prepared:
+    # "unknown" keeps the conversation's language. Only the script is certain enough to change it.
+    language = "hi" if re.search(r"[\u0900-\u097f]", text) else "ta" if re.search(r"[\u0b80-\u0bff]", text) else "unknown"
+    result = Understanding(intent=intent, day=day, day_of_month=None, slot=slot, question="none",
+                           language=language, abusive=False)
+    return Prepared(understanding=result, address=address)
+
+
+def mask(text: str, case: Case) -> str:
+    text = HANDLE.sub("[email]", text)
+    text = LONG_NUMBER.sub("[number]", text)
+    text = DIGIT_RUN.sub("[number]", text)
+    known = [case.line1, case.customer_name, *(case.customer_name or "").split()]
+    for value in (v for v in known if v and len(v) >= 3):
+        text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", "[hidden]", text, flags=re.IGNORECASE)
+    return text
