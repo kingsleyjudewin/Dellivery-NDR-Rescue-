@@ -1,5 +1,7 @@
 """Checks that the documents agree with each other. Usage: python3 check_docs.py   (needs: pip install pyyaml)"""
-import re, sys, pathlib, yaml, string
+import re, sys, json, pathlib, yaml, string
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 R = pathlib.Path(__file__).parent.parent; T = {p.name: p.read_text() for p in R.glob("*.md")}; bad = []
 sql = (R/"schema.sql").read_text(); api = yaml.safe_load((R/"openapi.yaml").read_text()); rep = yaml.safe_load((R/"replies.yaml").read_text())
 def chk(n, c, extra=""): print(("PASS " if c else "FAIL ")+n, extra if not c else ""); c or bad.append(n)
@@ -33,4 +35,34 @@ chk("every document named exists", links <= files, links - files)
 ids = re.findall(r"^\| (R\d+[ab]?) \|", T["10_TESTS_AND_TRACEABILITY.md"], re.M); used = set(re.findall(r"\bR\d+[ab]?\b", "".join(T.values())))
 chk("requirement ids are defined once and resolve", len(ids) == len(set(ids)) and used <= set(ids) | {"R4"}, used - set(ids))
 chk("12 diagrams", dg.count("```mermaid") == 12)
+voc = yaml.safe_load((R/"vocabulary.yaml").read_text()); langs = {"en","hi","hinglish","ta"}
+flat = {k: voc[k] for k in ("yes","no","opt_out_exact","opt_out_phrases","refuse","wants_offer","wants_human","address_words")}
+groups = dict(flat, **{f"{g}.{k}": v for g in ("days","weekdays","months","slots") for k, v in voc[g].items()})
+chk("vocabulary: every list has 4 languages", all(set(v) == langs and all(v.values()) for v in groups.values()), [k for k,v in groups.items() if set(v) != langs])
+chk("vocabulary: 4 day words, 7 weekdays, 12 months, 4 slots", [len(voc[g]) for g in ("days","weekdays","months","slots")] == [4,7,12,4])
+words = lambda k: {w for l in voc[k].values() for w in l}
+chk("vocabulary: yes, no and opt-out never overlap", not (words("yes") & words("no")) and not ((words("yes")|words("no")) & words("opt_out_exact")))
+chk("vocabulary: gold yes and STOP phrases are listed", {"yes correct","haan sahi hai","हाँ सही है","ஆம் சரி"} <= words("yes") and "stop" in words("opt_out_exact") and "stop bhejna band karo" in words("opt_out_phrases"))
+chk("vocabulary: 'stop wasting my time' is not an opt-out", not any(p in "you people are useless idiots stop wasting my time" for p in words("opt_out_phrases")))
+tpl = {"offer_slot_passed","desk_contact","confirm_slot","offer_sunday","offer_window","answer_order","opening","to_desk"} | {f"slot_{s}" for s in voc["slots"] if s != "any"} | {f"month_{m}" for m in voc["months"]} | {f"weekday_{d}" for d in voc["weekdays"]} | {"why_"+c for c in ("CUSTOMER_NOT_REACHABLE","FUTURE_DELIVERY_REQUESTED","ADDRESS_ISSUE","CUSTOMER_REFUSED","COD_NOT_READY")}
+chk("every template the rules name exists", tpl <= set(rep), tpl - set(rep))
+rules = T["06_RECOVERY_RULES.md"]
+tab_edges = {(m[1], to) for m in re.finditer(r"^\| (new|awaiting_customer|awaiting_confirmation|executing|closed) \|[^|]*\|([^|]*)\|", rules[rules.index("## Stages"):rules.index("### Mapping")], re.M) for to in re.findall("|".join(stage), m[2])}
+dg_edges = {e for e in re.findall(r"^\s*(\w+) --> (\w+)", dg[dg.index("## 10."):].split("```")[1], re.M)}
+chk("transitions: rules table = diagram 10", tab_edges == dg_edges, tab_edges ^ dg_edges)
+chk("closed is terminal", not any(a == "closed" for a, _ in tab_edges | dg_edges))
+intents = set(re.findall(r'"(\w+)"', T["05_AGENT.md"].split("intent: Literal[")[1].split("]")[0]))
+chk("every intent is handled in the rules", all(i in rules for i in intents), {i for i in intents if i not in rules})
+chk("one decide() signature", "decide(case" not in "".join(T.values()))
+F = R.parent.parent / "tests/data/fixtures"
+load = lambda n: [json.loads(l) for l in (F/n).read_text().splitlines()]
+start = {"morning": 9, "afternoon": 12, "evening": 16}; bad_dates = []
+for x in load("date_cases.jsonl"):
+    e = x["expect"]
+    if not e: continue
+    now = datetime.fromisoformat(x["now"]).astimezone(ZoneInfo("Asia/Kolkata")); d = date.fromisoformat(e["date"])
+    if not (0 <= (d - now.date()).days <= 3 and d.weekday() != 6 and (d > now.date() or now.hour < start[e["slot"]])): bad_dates.append(x["id"])
+chk("date fixtures obey the window, Sunday and slot rules", not bad_dates, bad_dates)
+pc = load("privacy_cases.jsonl")
+chk("privacy fixtures: protected values are in the input text", all(v in x["text"] for x in pc for v in x["must_not_leak"]))
 print(f"\n{len(bad)} problems"); sys.exit(bool(bad))

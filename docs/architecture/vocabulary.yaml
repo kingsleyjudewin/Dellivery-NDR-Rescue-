@@ -1,0 +1,126 @@
+# Words the app recognises without the LLM. Reply wording lives in replies.yaml, not here.
+# PROVISIONAL: drafted by an AI. The hi, hinglish and ta lists need review by native speakers.
+#
+# Matching: NFKC, lower case, punctuation removed (Unicode category P only, so Hindi and Tamil
+# vowel signs survive), spaces collapsed.
+#   whole message  : yes, no, opt_out_exact
+#   inside message : everything else, on word boundaries
+# yes and no are used only while a confirmation is pending.
+
+"yes":
+  en: ["yes", "yes correct", "correct", "yes that is correct", "ok", "okay", "yes please", "confirm", "confirmed"]
+  hi: ["हाँ", "हां", "हाँ सही है", "हां सही है", "सही है", "जी हाँ", "ठीक है"]
+  hinglish: ["haan", "han", "ha", "haan sahi hai", "sahi hai", "haan ji", "ji haan", "theek hai", "thik hai"]
+  ta: ["ஆம்", "ஆமாம்", "ஆம் சரி", "சரி", "aama", "aamaam", "aama seri", "seri"]
+
+"no":
+  en: ["no", "not correct", "no that is wrong", "wrong", "nope"]
+  hi: ["नहीं", "नही", "जी नहीं", "गलत है", "नहीं गलत है"]
+  hinglish: ["nahi", "nahin", "nai", "galat", "galat hai", "nahi galat hai", "ji nahi"]
+  ta: ["இல்லை", "தவறு", "இல்லை தவறு", "illa", "illai", "thappu"]
+
+opt_out_exact:
+  en: ["stop"]
+  hi: ["स्टॉप"]
+  hinglish: ["stop"]
+  ta: ["ஸ்டாப்"]
+
+opt_out_phrases:
+  en: ["stop messaging", "stop sending messages", "do not message me", "dont message me", "unsubscribe"]
+  hi: ["मैसेज मत भेजो", "मैसेज भेजना बंद", "मैसेज मत करो", "संदेश भेजना बंद"]
+  hinglish: ["stop bhejna band karo", "message mat bhejo", "message mat karo", "message band karo", "msg mat karo"]
+  ta: ["மெசேஜ் அனுப்பாதீர்கள்", "செய்தி அனுப்பாதீர்கள்", "message anuppatheenga", "msg anuppatha"]
+
+refuse:
+  en: ["dont want it", "do not want it", "return it", "cancel it", "cancel the order"]
+  hi: ["नहीं चाहिए", "वापस ले जाइए", "रद्द कीजिए"]
+  hinglish: ["nahi chahiye", "wapas le jao", "cancel karo", "return kar do"]
+  ta: ["வேண்டாம்", "ரத்து செய்யுங்கள்", "திருப்பி அனுப்புங்கள்", "vendam", "venda"]
+
+wants_offer:
+  en: ["discount", "refund", "cashback", "free delivery", "compensation"]
+  hi: ["छूट", "रिफंड", "डिस्काउंट", "मुफ़्त डिलीवरी"]
+  hinglish: ["discount", "refund", "paise wapas", "free delivery"]
+  ta: ["தள்ளுபடி", "பணத்தைத் திருப்பி", "thallupadi"]
+
+wants_human:
+  en: ["talk to a person", "talk to a human", "human agent", "customer care", "call me"]
+  hi: ["किसी व्यक्ति से बात", "इंसान से बात", "मुझे कॉल करें", "कस्टमर केयर"]
+  hinglish: ["kisi insaan se baat", "agent se baat", "mujhe call karo", "customer care"]
+  ta: ["மனிதரிடம் பேச", "என்னை அழைக்கவும்", "call pannunga", "customer care"]
+
+days:
+  today:
+    en: ["today"]
+    hi: ["आज"]
+    hinglish: ["aaj"]
+    ta: ["இன்று", "inniku", "inaiku"]
+  tomorrow:
+    en: ["tomorrow", "tmrw"]
+    hi: ["कल"]
+    hinglish: ["kal"]
+    ta: ["நாளை", "naalai", "naalaiku", "naalaikku", "nalaiku"]
+  day_after_tomorrow:          # longest match first, so this beats "tomorrow"
+    en: ["day after tomorrow"]
+    hi: ["परसों"]
+    hinglish: ["parso", "parson"]
+    ta: ["நாளை மறுநாள்", "naalai marunaal", "naalaiku marunaal"]
+  in_3_days:
+    en: ["in 3 days", "after 3 days"]
+    hi: ["3 दिन बाद", "तीन दिन बाद"]
+    hinglish: ["3 din baad", "teen din baad"]
+    ta: ["3 நாள் கழித்து", "மூன்று நாள் கழித்து", "3 naal kazhichu"]
+
+weekdays:
+  mon: {en: ["monday", "mon"], hi: ["सोमवार"], hinglish: ["somvar", "somwar"], ta: ["திங்கள்", "thingal", "thingakizhamai"]}
+  tue: {en: ["tuesday", "tue"], hi: ["मंगलवार"], hinglish: ["mangalvar", "mangalwar"], ta: ["செவ்வாய்", "sevvai"]}
+  wed: {en: ["wednesday", "wed"], hi: ["बुधवार"], hinglish: ["budhvar", "budhwar"], ta: ["புதன்", "budhan"]}
+  thu: {en: ["thursday", "thu"], hi: ["गुरुवार", "बृहस्पतिवार"], hinglish: ["guruvar", "guruwar"], ta: ["வியாழன்", "viyazhan"]}
+  fri: {en: ["friday", "fri"], hi: ["शुक्रवार"], hinglish: ["shukravar", "shukrawar"], ta: ["வெள்ளி", "velli"]}
+  sat: {en: ["saturday"], hi: ["शनिवार"], hinglish: ["shanivar", "shaniwar"], ta: ["சனி", "sani kizhamai"]}
+  sun: {en: ["sunday"], hi: ["रविवार", "इतवार"], hinglish: ["ravivar", "itwar"], ta: ["ஞாயிறு", "gnayiru", "nyayiru"]}
+
+months:
+  1: {en: ["january", "jan"], hi: ["जनवरी"], hinglish: ["janvari"], ta: ["ஜனவரி"]}
+  2: {en: ["february", "feb"], hi: ["फ़रवरी", "फरवरी"], hinglish: ["farvari"], ta: ["பிப்ரவரி"]}
+  3: {en: ["march"], hi: ["मार्च"], hinglish: ["march"], ta: ["மார்ச்"]}
+  4: {en: ["april", "apr"], hi: ["अप्रैल"], hinglish: ["aprail"], ta: ["ஏப்ரல்"]}
+  5: {en: ["may"], hi: ["मई"], hinglish: ["mai"], ta: ["மே"]}
+  6: {en: ["june", "jun"], hi: ["जून"], hinglish: ["joon"], ta: ["ஜூன்"]}
+  7: {en: ["july", "jul"], hi: ["जुलाई"], hinglish: ["julai"], ta: ["ஜூலை"]}
+  8: {en: ["august", "aug"], hi: ["अगस्त"], hinglish: ["agast"], ta: ["ஆகஸ்ட்"]}
+  9: {en: ["september", "sep", "sept"], hi: ["सितंबर"], hinglish: ["sitambar"], ta: ["செப்டம்பர்"]}
+  10: {en: ["october", "oct"], hi: ["अक्टूबर"], hinglish: ["aktubar"], ta: ["அக்டோபர்"]}
+  11: {en: ["november", "nov"], hi: ["नवंबर"], hinglish: ["navambar"], ta: ["நவம்பர்"]}
+  12: {en: ["december", "dec"], hi: ["दिसंबर"], hinglish: ["disambar"], ta: ["டிசம்பர்"]}
+
+slots:
+  morning:
+    en: ["morning"]
+    hi: ["सुबह"]
+    hinglish: ["subah", "subha"]
+    ta: ["காலை", "kaalai", "kalai"]
+  afternoon:
+    en: ["afternoon", "noon"]
+    hi: ["दोपहर"]
+    hinglish: ["dopahar", "dopehar", "dopher"]
+    ta: ["மதியம்", "madhiyam", "mathiyam"]
+  evening:
+    en: ["evening"]
+    hi: ["शाम"]
+    hinglish: ["shaam", "sham"]
+    ta: ["மாலை", "maalai", "saayangalam"]
+  any:
+    en: ["any time", "anytime"]
+    hi: ["कभी भी", "किसी भी समय"]
+    hinglish: ["kabhi bhi", "koi bhi time"]
+    ta: ["எப்போது வேண்டுமானாலும்", "eppo venaalum"]
+
+# A hint that a message holds an address. It is a routing aid, NOT a privacy guarantee (see 05).
+address_words:
+  en: ["address", "flat", "house no", "house number", "plot", "door no", "road", "street", "lane", "cross", "nagar", "colony",
+       "sector", "block", "phase", "layout", "extension", "apartment", "apartments", "society", "tower", "floor", "near",
+       "behind", "opposite", "landmark", "pin", "pincode"]
+  hi: ["पता", "मकान", "गली", "कॉलोनी", "नगर", "सेक्टर", "मोहल्ला", "के पास", "के पीछे", "के सामने", "पिनकोड", "लैंडमार्क", "फ्लैट"]
+  hinglish: ["pata", "makaan", "makan", "gali", "gully", "mohalla", "ke paas", "ke pass", "ke peeche", "ke samne", "flat number"]
+  ta: ["முகவரி", "தெரு", "நகர்", "வீட்டு எண்", "அருகில்", "பின்புறம்", "எதிரில்", "பின்கோடு", "theru", "pakkathula"]

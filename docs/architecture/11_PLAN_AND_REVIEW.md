@@ -54,6 +54,6 @@ Priority: P0 is steps 1 to 7. P1 is 8 and 10. P2 is 9 and 11. P3 is voice. Exclu
 | 7 Performance | Pass by design | LLM and TMS times unmeasured |
 | 8 Testability | Pass | Every requirement except R20 has a pass condition |
 | 9 Feasibility | **At risk** | About 30 hours for one person; the cut order is essential |
-| 10 Consistency | Pass | OpenAPI, diagrams, schema and wording checked by script |
+| 10 Consistency | Pass | OpenAPI, diagrams, schema, wording, vocabulary and transitions checked by script. Behaviour is untested until the code exists |
 
 Steps 2 and 4 can start now. Step 3 must not be called finished until Gate 3 closes.

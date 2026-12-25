@@ -73,6 +73,8 @@ Status becomes `unknown` **before** sending. If the process dies mid-request, th
 
 **If the probe disproves A2,** set `TMS_KEYS_DEDUPE=false`. An unknown `reattempt` is then never resent: read back up to three times, then go to the desk. A missed booking costs less than a double one. Tests R4a and R4b cover both versions.
 
+**Opt-out** is an outbox write. It is saved together with the local suppression (06), attempted once in the request, then retried by the worker like any write. Its failure changes nothing locally.
+
 **The last guard** is the `one_live_reattempt` index. It holds even if every line above has a bug.
 
 ## Timeline

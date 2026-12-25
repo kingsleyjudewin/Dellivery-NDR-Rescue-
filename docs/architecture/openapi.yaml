@@ -845,6 +845,10 @@ components:
         - draft
         - shipment
         properties:
+          previous_case_id:
+            type: string
+            format: uuid
+            nullable: true
           messages:
             type: array
             items:

@@ -69,6 +69,57 @@ c.execute("INSERT INTO events(case_id,type,actor) VALUES(%s,'x','system')", (a,)
 ok("timeline events cannot be edited", fails(E.RaiseException, "UPDATE events SET type='y'"))
 c.execute("INSERT INTO messages(case_id,sender,body,client_id) VALUES(%s,'customer','hi','c1')", (a,))
 ok("a double-submitted chat message is refused", fails(E.UniqueViolation, "INSERT INTO messages(case_id,sender,body,client_id) VALUES(%s,'customer','hi','c1')", (a,)))
+# Takeover first, then the agent's send: the order the race above may never produce
+cid = case("late"); c.execute("UPDATE cases SET owner='human',operator='f',version=version+1 WHERE id=%s", (cid,))
+ok("a reply sent after takeover inserts nothing", c.execute(SEND, (cid, 0)).fetchone() is None)
+
+# A later request on a closed case is a new, linked case
+CLOSE = "UPDATE cases SET stage='closed',outcome=%s,closed_at=now(),version=version+1 WHERE id=%s"
+LINK = "INSERT INTO cases(tenant_id,ndr_id,awb,language,previous_case_id,decision_no) VALUES(%s,%s,%s,'en',%s,%s) RETURNING id"
+old = case("p1"); c.execute(W, (old, "p1", "address", 1, "key-p1", "verified")); c.execute(CLOSE, ("address", old))
+snap = "SELECT stage,outcome,closed_at,version FROM cases WHERE id=%s"; before = c.execute(snap, (old,)).fetchone()
+new = c.execute(LINK, ("t", "p1", "Ap1", old, 1)).fetchone()[0]
+ok("a linked case leaves the closed case unchanged", c.execute(snap, (old,)).fetchone() == before and new != old)
+other = case("p2"); c.execute(CLOSE, ("address", other)); c.execute(CLOSE, ("address", new)); ndr("p1", "t2")
+ok("a link to another NDR's case is refused", fails(E.ForeignKeyViolation, LINK, ("t", "p1", "Ap1", other, 0)))
+ok("a link to another tenant's case is refused", fails(E.ForeignKeyViolation, LINK, ("t2", "p1", "Ap1", old, 0)))
+ok("an idempotency key cannot be reused by a linked case", fails(E.UniqueViolation, W, (new, "p1", "address", 2, "key-p1", "pending")))
+
+# Opt-out: one transaction, and nothing about the sync can undo it
+GUARD = """WITH g AS (SELECT c.id FROM cases c JOIN ndrs n USING (tenant_id, ndr_id) WHERE c.id=%s AND c.owner='agent' AND c.version=%s
+  AND NOT EXISTS (SELECT 1 FROM opt_outs o WHERE o.tenant_id=c.tenant_id AND o.phone_hash=n.phone_hash) FOR UPDATE OF c)
+INSERT INTO messages(case_id,sender,body) SELECT id,'agent','reply' FROM g RETURNING id"""
+def opt_out(k, cid, phone, key, crash=False):
+    with k.transaction():
+        k.execute("INSERT INTO opt_outs VALUES('t',%s) ON CONFLICT DO NOTHING", (phone,))
+        k.execute("UPDATE cases SET stage='closed',outcome='opted_out',closed_at=now(),version=version+1 WHERE id=%s", (cid,))
+        k.execute("INSERT INTO events(case_id,type,actor) VALUES(%s,'opted_out','customer')", (cid,))
+        k.execute(W, (cid, key, "opt_out", 1, key, "pending"))
+        if crash: raise RuntimeError("crash before commit")
+def phone_case(n):
+    cid = case(n); c.execute("UPDATE ndrs SET phone_hash=%s WHERE tenant_id='t' AND ndr_id=%s", (n, n)); return cid
+def state(cid, phone): return c.execute("SELECT (SELECT count(*) FROM opt_outs WHERE phone_hash=%s), stage, (SELECT count(*) FROM events WHERE case_id=%s), (SELECT count(*) FROM tms_writes WHERE case_id=%s) FROM cases WHERE id=%s", (phone, cid, cid, cid)).fetchone()
+cid = phone_case("o1")
+try: opt_out(c, cid, "o1", "o1", crash=True)
+except RuntimeError: pass
+ok("a failed opt-out transaction leaves no partial state", state(cid, "o1") == (0, "new", 0, 0))
+opt_out(c, cid, "o1", "o1")
+ok("opt-out commits suppression, closure, event and outbox together", state(cid, "o1") == (1, "closed", 1, 1))
+c.execute("UPDATE tms_writes SET status='manual_review' WHERE case_id=%s", (cid,))
+again = c.execute(LINK, ("t", "o1", "Ao1", cid, 0)).fetchone()[0]
+ok("a failed opt-out sync does not re-enable messages", c.execute(GUARD, (again, 0)).fetchone() is None)
+late = 0
+for n in range(200):
+    cid = phone_case(f"x{n}"); b = threading.Barrier(2); r = {}
+    def agent(): b.wait(); x.execute(GUARD, (cid, 0))
+    def stop():
+        b.wait(); opt_out(y, cid, f"x{n}", f"x{n}")
+        r["seen"] = y.execute("SELECT count(*) FROM messages WHERE case_id=%s", (cid,)).fetchone()[0]
+    p, q = threading.Thread(target=agent), threading.Thread(target=stop); p.start(); q.start(); p.join(); q.join()
+    late += c.execute("SELECT count(*) FROM messages WHERE case_id=%s", (cid,)).fetchone()[0] > r["seen"]
+ok("200 opt-out races: no agent reply lands after opt-out", late == 0)
+c.execute("DELETE FROM opt_outs")
+
 c.execute("INSERT INTO opt_outs VALUES('t','h')"); c.execute("DELETE FROM tenants WHERE id='t'")
 ok("opt-out survives deletion of all other data", c.execute("SELECT count(*) FROM opt_outs").fetchone()[0] == 1 and c.execute("SELECT count(*) FROM cases WHERE tenant_id='t'").fetchone()[0] == 0)
 

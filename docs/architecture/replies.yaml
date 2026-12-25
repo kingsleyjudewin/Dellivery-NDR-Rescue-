@@ -160,3 +160,151 @@ reminder:
   hi: "आपके {brand} ऑर्डर के बारे में याद दिला रहे हैं।"
   hinglish: "Aapke {brand} order ke baare mein ek reminder."
   ta: "உங்கள் {brand} ஆர்டர் குறித்த நினைவூட்டல்."
+# Added with the 25 Dec clarifications. Hindi, Hinglish and Tamil are PROVISIONAL until a native speaker checks them.
+offer_slot_passed:
+  en: "That time has already passed. Shall we come on {date}, {slot}?"
+  hi: "वह समय निकल चुका है। क्या {date}, {slot} को भेजें?"
+  hinglish: "Woh time nikal chuka hai. Kya {date}, {slot} ko bhejein?"
+  ta: "அந்த நேரம் கடந்துவிட்டது. {date}, {slot} அனுப்பலாமா?"
+desk_contact:
+  en: "For anything else about this order, contact {desk_contact}."
+  hi: "इस ऑर्डर के बारे में और जानकारी के लिए {desk_contact} पर संपर्क करें।"
+  hinglish: "Is order ke baare mein aur kuch poochna ho toh {desk_contact} par contact karein."
+  ta: "இந்த ஆர்டர் பற்றிய பிற விவரங்களுக்கு {desk_contact} தொடர்பு கொள்ளுங்கள்."
+# Failure reasons, keyed by the TMS reason_code. An unknown code gets the desk contact instead.
+why_CUSTOMER_NOT_REACHABLE:
+  en: "Our delivery record says the courier could not reach you."
+  hi: "हमारे रिकॉर्ड के अनुसार कूरियर आपसे संपर्क नहीं कर पाया।"
+  hinglish: "Hamare record ke mutabik courier aapse contact nahi kar paya."
+  ta: "எங்கள் பதிவின்படி, கூரியரால் உங்களைத் தொடர்புகொள்ள முடியவில்லை."
+why_FUTURE_DELIVERY_REQUESTED:
+  en: "Our delivery record says a later delivery was requested."
+  hi: "हमारे रिकॉर्ड के अनुसार बाद में डिलीवरी करने को कहा गया था।"
+  hinglish: "Hamare record ke mutabik baad mein delivery karne ko kaha gaya tha."
+  ta: "எங்கள் பதிவின்படி, பின்னர் டெலிவரி செய்யக் கோரப்பட்டது."
+why_ADDRESS_ISSUE:
+  en: "Our delivery record says there is a problem with the address."
+  hi: "हमारे रिकॉर्ड के अनुसार पते में कोई समस्या है।"
+  hinglish: "Hamare record ke mutabik address mein koi problem hai."
+  ta: "எங்கள் பதிவின்படி, முகவரியில் சிக்கல் உள்ளது."
+why_CUSTOMER_REFUSED:
+  en: "Our delivery record says the order was not accepted."
+  hi: "हमारे रिकॉर्ड के अनुसार ऑर्डर स्वीकार नहीं किया गया।"
+  hinglish: "Hamare record ke mutabik order accept nahi kiya gaya."
+  ta: "எங்கள் பதிவின்படி, ஆர்டர் ஏற்றுக்கொள்ளப்படவில்லை."
+why_COD_NOT_READY:
+  en: "Our delivery record says the cash payment was not ready."
+  hi: "हमारे रिकॉर्ड के अनुसार नकद भुगतान तैयार नहीं था।"
+  hinglish: "Hamare record ke mutabik cash payment ready nahi tha."
+  ta: "எங்கள் பதிவின்படி, ரொக்கப் பணம் தயாராக இல்லை."
+# Words used to write a date in full, such as "Monday 28 December".
+weekday_mon:
+  en: "Monday"
+  hi: "सोमवार"
+  hinglish: "Somvar"
+  ta: "திங்கள்"
+weekday_tue:
+  en: "Tuesday"
+  hi: "मंगलवार"
+  hinglish: "Mangalvar"
+  ta: "செவ்வாய்"
+weekday_wed:
+  en: "Wednesday"
+  hi: "बुधवार"
+  hinglish: "Budhvar"
+  ta: "புதன்"
+weekday_thu:
+  en: "Thursday"
+  hi: "गुरुवार"
+  hinglish: "Guruvar"
+  ta: "வியாழன்"
+weekday_fri:
+  en: "Friday"
+  hi: "शुक्रवार"
+  hinglish: "Shukravar"
+  ta: "வெள்ளி"
+weekday_sat:
+  en: "Saturday"
+  hi: "शनिवार"
+  hinglish: "Shanivar"
+  ta: "சனி"
+weekday_sun:
+  en: "Sunday"
+  hi: "रविवार"
+  hinglish: "Ravivar"
+  ta: "ஞாயிறு"
+month_1:
+  en: "January"
+  hi: "जनवरी"
+  hinglish: "January"
+  ta: "ஜனவரி"
+month_2:
+  en: "February"
+  hi: "फ़रवरी"
+  hinglish: "February"
+  ta: "பிப்ரவரி"
+month_3:
+  en: "March"
+  hi: "मार्च"
+  hinglish: "March"
+  ta: "மார்ச்"
+month_4:
+  en: "April"
+  hi: "अप्रैल"
+  hinglish: "April"
+  ta: "ஏப்ரல்"
+month_5:
+  en: "May"
+  hi: "मई"
+  hinglish: "May"
+  ta: "மே"
+month_6:
+  en: "June"
+  hi: "जून"
+  hinglish: "June"
+  ta: "ஜூன்"
+month_7:
+  en: "July"
+  hi: "जुलाई"
+  hinglish: "July"
+  ta: "ஜூலை"
+month_8:
+  en: "August"
+  hi: "अगस्त"
+  hinglish: "August"
+  ta: "ஆகஸ்ட்"
+month_9:
+  en: "September"
+  hi: "सितंबर"
+  hinglish: "September"
+  ta: "செப்டம்பர்"
+month_10:
+  en: "October"
+  hi: "अक्टूबर"
+  hinglish: "October"
+  ta: "அக்டோபர்"
+month_11:
+  en: "November"
+  hi: "नवंबर"
+  hinglish: "November"
+  ta: "நவம்பர்"
+month_12:
+  en: "December"
+  hi: "दिसंबर"
+  hinglish: "December"
+  ta: "டிசம்பர்"
+slot_morning:
+  en: "morning"
+  hi: "सुबह"
+  hinglish: "subah"
+  ta: "காலை"
+slot_afternoon:
+  en: "afternoon"
+  hi: "दोपहर"
+  hinglish: "dopahar"
+  ta: "மதியம்"
+slot_evening:
+  en: "evening"
+  hi: "शाम"
+  hinglish: "shaam"
+  ta: "மாலை"

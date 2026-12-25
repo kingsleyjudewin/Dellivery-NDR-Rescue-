@@ -6,5 +6,5 @@
 **Reasoning.** Karan confirmed that the TMS dedupes by key. The docs only say that a key is accepted, so it must be tested.
 **Advantages.** Safe across timeouts, crashes and restarts.
 **Disadvantages.** One extra read per write, against a tight limit.
-**Consequences.** Customers may hear "we will confirm shortly".
+**Consequences.** Customers may hear "we will confirm shortly". Opt-out uses the same table as an outbox: suppression is local and immediate, sync follows.
 **Reconsider when** the probe shows keys are not honoured. Set `TMS_KEYS_DEDUPE=false`: unknown bookings are then read back, never resent.

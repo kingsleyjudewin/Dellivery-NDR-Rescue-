@@ -40,6 +40,7 @@ CREATE TABLE cases (
   tenant_id       text NOT NULL,
   ndr_id          text NOT NULL,
   awb             text NOT NULL,
+  previous_case_id uuid,                            -- set when a later request follows a closed case
   stage           text NOT NULL DEFAULT 'new',
   owner           text NOT NULL DEFAULT 'agent',
   operator        text,                             -- NULL with owner='human' means "waiting in the desk queue"
@@ -59,6 +60,9 @@ CREATE TABLE cases (
   created_at      timestamptz NOT NULL DEFAULT now(),
   closed_at       timestamptz,
   FOREIGN KEY (tenant_id, ndr_id) REFERENCES ndrs(tenant_id, ndr_id) ON DELETE CASCADE,
+  UNIQUE (id, tenant_id, ndr_id),
+  FOREIGN KEY (previous_case_id, tenant_id, ndr_id) REFERENCES cases(id, tenant_id, ndr_id),  -- same tenant, same NDR
+  CHECK (previous_case_id <> id),
   CHECK (stage IN ('new','awaiting_customer','awaiting_confirmation','executing','closed')),
   CHECK (owner IN ('agent','human')),
   CHECK (language IN ('en','hi','hinglish','ta')),
@@ -86,7 +90,7 @@ CREATE TABLE messages (
 CREATE INDEX messages_by_case ON messages (case_id, id);
 CREATE UNIQUE INDEX messages_client_once ON messages (case_id, client_id) WHERE client_id IS NOT NULL;
 
--- Durable record of every TMS write. Doubles as the work list for the background loop.
+-- Durable record of every TMS write. Doubles as the outbox and work list for the background loop.
 CREATE TABLE tms_writes (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id       text NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

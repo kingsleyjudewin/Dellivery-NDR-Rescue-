@@ -31,7 +31,7 @@ There are no confidence percentages. The page shows "Understood", "Asked again" 
 **Style:** system font, 14 px table text, neutral greys and one blue accent. Red, amber and green mean status only, always with words. Under 768 px the table becomes cards and the details move below the conversation.
 
 ## Metrics
-Window: NDRs with `attempted_at` in the chosen dates, IST. Eval traffic is excluded. All are live queries.
+Window: NDRs with `attempted_at` in the chosen dates, IST. Eval traffic is excluded. All are live queries. **Count NDRs, not cases:** a chain of linked cases counts once, using its latest outcome, and an `after_close` desk case adds nothing.
 
 | Metric | Numerator | Denominator |
 |---|---|---|

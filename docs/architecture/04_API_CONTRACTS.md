@@ -9,7 +9,7 @@ Enabled by `EVAL_ENDPOINTS_ENABLED=true`; otherwise 404. No login, because the c
 1. Hash the key to get the tenant. Store it encrypted, expiring 7 days after last use.
 2. `GET /v1/ndr?awb=` with that key. Take the latest NDR.
 3. If an open case exists with no customer reply, return it with its first messages, so a retried request is harmless.
-4. If one exists with replies, close it as `superseded` and start a new one, so the same AWB can be tested again. The booking guard still holds.
+4. If one exists with replies, close it as `superseded` and start a linked one, so the same AWB can be tested again. The booking guard still holds.
 5. If the customer has opted out, return an id and an empty `messages` list.
 6. Otherwise send the opening message for the reason and language.
 
@@ -21,12 +21,13 @@ Enabled by `EVAL_ENDPOINTS_ENABLED=true`; otherwise 404. No login, because the c
 | TMS unavailable for the whole time budget | 503 |
 
 ### POST /api/eval/conversations/{id}/messages
-Runs `handle_message`. Returns when the write is accepted or rejected, or the budget ends.
+Runs `handle_message`. A closed conversation's id keeps working: it is handled by the newest linked case (06). Returns when the write is accepted or rejected, or the budget ends.
 
 | Case | Response |
 |---|---|
 | Normal | 200 with one or more messages |
-| Opted out, or a human owns the case | 200 with `{"messages": []}` |
+| STOP | 200 with one confirmation. Local suppression is already committed |
+| Opted out earlier, or a human owns the case | 200 with `{"messages": []}` |
 | Write still uncertain | 200 with "We have noted this and will confirm shortly" |
 | Empty text or over 2,000 characters | 422 |
 | Unknown id | 404 |

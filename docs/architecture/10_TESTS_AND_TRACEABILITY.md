@@ -17,12 +17,22 @@ The fake TMS is a test tool and never ships in the app. A live result is the onl
 ## Data sets
 | Set | Use | Rule |
 |---|---|---|
-| 300 gold conversations | Regression | Score by distinct message too, since only 129 openings differ |
+| 279 gold conversations with customer messages | Regression | Score by distinct message too, since only 129 openings differ. Clock fixed at Monday 28 December 2026, 08:00 IST |
+| 21 gold conversations with no reply | Timer behaviour | Run through the worker with a controlled clock: one reminder, then desk. Never counted in the 279 |
 | 60 hard messages, 15 per language | Main quality number | Written before the prompt is tuned, and never used as examples |
 
 The hard set must include: Tamil in Roman letters, typos, mixed languages, "yes but morning", changed mind, unserved 6-digit pincode, missing landmark, a Sunday request by name, insult with a request, discount demand with injection, a two-message address, "not at home today", and "stop" used three ways.
 
-Gold labels were spot-checked, not fully re-labelled. Language labels are given, so language accuracy can be scored. Intent is derived from the gold action.
+The gold file and the pilot pack are private: they sit in `tests/data/private/` and `Pilot pack/`, both ignored by git. A test that needs them is skipped, and says so, when they are absent. `tests/data/fixtures/` holds synthetic cases that are committed:
+
+| Fixture | Covers |
+|---|---|
+| `date_cases.jsonl` | Sunday, month and year changes, `day_of_month`, IST boundary, expired slots |
+| `privacy_cases.jsonl` | Phone formats, address signals, opt-out priority, contextless yes |
+
+`check_docs.py` checks that the expected dates obey the window rules. No application code runs these fixtures yet.
+
+Separate boundary tests use their own clocks. Gold labels were spot-checked, not fully re-labelled. Language labels are given, so language accuracy can be scored. Intent is derived from the gold action.
 
 **Report:** action accuracy per language, slot and date accuracy, address field accuracy, wrong writes, wrong opt-outs and wrong handoffs. **A wrong write counts more than a missed one.** Proposed targets: 95% action accuracy per language on the hard set, no wrong writes and no missed opt-outs. With 15 messages per language, one error is 7 points, so report counts beside percentages.
 
@@ -37,13 +47,13 @@ DESIGNED means documented only. No application code exists.
 | R4a | No double booking if A2 holds | Brief | 07 | tms/writer.py | 100 lost responses, 100 single bookings | DESIGNED |
 | R4b | No double booking if A2 fails | Brief | 07 | tms/writer.py | Same, with a fake TMS that ignores keys | DESIGNED |
 | R5 | Rate limit and retry | TMS docs | 07 | tms/client.py | Never over 28 a minute; Retry-After obeyed | DESIGNED |
-| R6 | Valid dates | Brief | 06 | agent/dates.py | All 7 weekdays by all day words; midnight case | DESIGNED |
+| R6 | Valid dates | Brief | 06 | agent/dates.py | All 7 weekdays by all day words; `date_cases.jsonl`; midnight case | DESIGNED |
 | R7 | Pincode first | Transcript | 06 | agent/rules.py | No address write without a served result | DESIGNED |
-| R8 | Opt-out | Brief | 05, 06 | agent/rules.py | TMS updated, one reply, silent afterwards, even if the TMS is down | DESIGNED |
+| R8 | Opt-out | Brief | 05, 06 | agent/rules.py, cases/store.py | One reply, case closed, silent afterwards; TMS updated, or retried while silent | DESIGNED |
 | R9 | No offers | Brief | 05 | agent/replies.py | No offer in any template or test reply | DESIGNED |
-| R10 | Privacy | Brief | 05 | agent/privacy.py | No known phone, address or pincode in any LLM request | DESIGNED |
+| R10 | Privacy | Brief | 05 | agent/privacy.py | No test phone, address or pincode in any actual outbound LLM request body | DESIGNED |
 | R11 | Takeover | Brief | 03, 06 | cases/store.py | 200 races through the app, no late reply | DESIGNED |
-| R12 | One reminder | Transcript | 06 | worker.py | One reminder, then desk queue | DESIGNED |
+| R12 | One reminder | Transcript | 06 | worker.py | Controlled clock: one reminder, then desk queue; the 21 gold cases | DESIGNED |
 | R13 | Missed webhook | Transcript | 07 | worker.py | Sweep finds the NDR | DESIGNED |
 | R14 | Repeated event | Prompt | 03 | cases/store.py | One case | DESIGNED |
 | R15 | Timeline | Prompt | 02, 07 | cases/store.py | Lost response shows attempt, unknown, confirmed | DESIGNED |
@@ -51,9 +61,21 @@ DESIGNED means documented only. No application code exists.
 | R17 | Key kept secret | Prompt | 09 | crypto.py | Key absent from logs, responses and a database dump | DESIGNED |
 | R18 | Polite close | Transcript | 06 | agent/rules.py | "stop wasting my time" closes with no opt-out write | DESIGNED |
 | R19 | Client note | Public track page | 11 | NOTE.md | One page: done, not done, conflicts, costs | NOT STARTED |
+| R21 | Reopening | Decision 25 Dec | 06 | agent/rules.py, cases/store.py | Old case unchanged; linked case only after a shipment check | DESIGNED |
+| R22 | Fraud and payment failure reach the desk | Decision 25 Dec | 05, 06 | agent/rules.py | Handoff with reason and audit event; no resolution attempted | DESIGNED |
 | R20 | Marks and bonus items | Round 2 brief | | | Brief not supplied | BLOCKED |
 
-The database half of R4, R11 and R14 already passes in `check_schema.py`. They stay DESIGNED until the application passes too.
+The database half of R4, R8, R11, R14 and R21 passes in `check_schema.py`. They stay DESIGNED until the application passes too.
+
+## Known limitations
+- Redaction is incomplete; see "Limits of redaction" in 05. Outbound request payloads are not yet tested, because no LLM client exists.
+- Hindi, Hinglish and Tamil words and replies are provisional (U8).
+- Every reopening goes to the desk until the probe answers U7.
+- A second booking after a successful one goes to the desk until A1 is tested.
+- Off-topic remarks and questions during address collection are read as unclear.
+- "Valid slot" means allowed by the rules, not confirmed capacity.
+- Fraud and payment failures are handed to the desk, not resolved.
+- A write confirmed before a STOP is still carried out.
 
 ## Requested scenarios
 | Scenario | Covered by | | Scenario | Covered by |
@@ -63,4 +85,4 @@ The database half of R4, R11 and R14 already passes in `check_schema.py`. They s
 | Unserved pincode | R7 | | TMS 500, 429, timeout | R5 |
 | Refusal | R1, R2 | | Lost response | R4a, R4b |
 | Abuse, off-topic | R18 | | STOP | R8 |
-| Changed mind | Rule rows 5, 6 | | Takeover mid-conversation | R11 |
+| Changed mind | Rule rows 7, 9 | | Takeover mid-conversation | R11 |

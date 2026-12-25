@@ -8,7 +8,7 @@ Single source of truth for building the product. Read this file first.
 A failed delivery arrives from the TMS. The agent messages the customer in their language, works out what they want, repeats it back with a real date or address, and waits for a yes. Code then writes one change to the TMS, confirms it, and only then tells the customer. The NDR desk can see everything and take over at any time.
 
 ## The one rule
-**The customer is never told something the TMS has not accepted.** If the outcome is uncertain, the agent says so.
+**The customer is never told something the TMS has not accepted.** If the outcome is uncertain, the agent says so. An opt-out confirmation promises only what this system controls: that it sends no more messages.
 
 ## Final decisions
 | Area | Decision | Why | ADR |
@@ -40,7 +40,7 @@ A failed delivery arrives from the TMS. The agent messages the customer in their
 | 02_SYSTEM_DESIGN.md | Principles, modules, domain, events | 02, 03, 04, 05, 12 |
 | 03_DATA_MODEL.md, schema.sql | Tables, constraints, indexes, retention | 06 |
 | 04_API_CONTRACTS.md, openapi.yaml | Every endpoint | 07 |
-| 05_AGENT.md, replies.yaml | Approved wording, privacy gate, LLM call, prompt, languages | 08 |
+| 05_AGENT.md, replies.yaml, vocabulary.yaml | Approved wording, recognised words, privacy gate, LLM call, prompt, languages | 08 |
 | 06_RECOVERY_RULES.md | Stages, transitions, workflows, dates | 09 |
 | 07_TMS_RELIABILITY.md | Client, limits, write protocol | 10, 11 |
 | 08_CONSOLE_AND_METRICS.md | Screens, metric definitions | 14, 15 |

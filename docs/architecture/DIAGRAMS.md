@@ -60,7 +60,7 @@ sequenceDiagram
   participant L as LLM
   participant R as rules
   S->>P: prepare(text, case)
-  alt STOP, plain yes or no, or address
+  alt opt-out, yes or no, address mode or address signal
     P-->>S: local result
   else other text
     P-->>S: masked text
@@ -73,8 +73,8 @@ sequenceDiagram
       U-->>S: unclear
     end
   end
-  S->>R: decide(case, understanding, now)
-  R-->>S: reply, stage, draft, write
+  S->>R: decide(understanding, context)
+  R-->>S: reply, stage, draft, action
 ```
 
 ## 5. Recovery, normal path
@@ -176,20 +176,22 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> new
-  new --> awaiting_customer: opening sent
+  new --> awaiting_customer: opening sent, or desk follow-up
+  new --> awaiting_confirmation: linked case, request complete
   new --> closed: opted out earlier
   awaiting_customer --> awaiting_customer: missing detail
   awaiting_customer --> awaiting_confirmation: details complete
-  awaiting_customer --> executing: opt-out
-  awaiting_customer --> closed: polite close
-  awaiting_confirmation --> awaiting_confirmation: new request
+  awaiting_customer --> closed: polite close or opt-out
+  awaiting_confirmation --> awaiting_confirmation: changed request
   awaiting_confirmation --> awaiting_customer: no
-  awaiting_confirmation --> executing: yes, or opt-out
-  awaiting_confirmation --> closed: polite close
-  executing --> closed: accepted
+  awaiting_confirmation --> executing: yes
+  awaiting_confirmation --> closed: polite close or opt-out
+  executing --> closed: accepted or opt-out
   executing --> awaiting_customer: rejected
-  closed --> awaiting_confirmation: allowed reopening
+  closed --> [*]
 ```
+
+A later request on a closed case starts a linked case at `new`.
 
 ## 11. Deployment
 ```mermaid

@@ -65,6 +65,8 @@ Labels: **F** verified fact, **R** requirement, **A** assumption, **U** unknown.
 | U4 | Quiet hours: 473 events fall between midnight and 6 AM IST | Ritu | Outbound timing |
 | U5 | Desk contact to give an angry customer | Fatima | `DESK_CONTACT` |
 | U6 | Does the shipment ever show "delivered" | `tms_probe.py` | Delivered metric |
+| U7 | Which shipment statuses still accept a change | `tms_probe.py` | Reopening; until then it goes to the desk |
+| U8 | Are the Hindi, Hinglish and Tamil words and replies right | A native speaker | `vocabulary.yaml`, `replies.yaml` |
 
 ## Risks
 | Risk | Chance | Impact | Response |

@@ -3,9 +3,11 @@
 ## Who decides what
 | LLM | Code |
 |---|---|
-| Intent, tone, language, day words, slot, yes or no | Identity, calendar dates, slots, pincodes, stage changes, writes, wording, opt-out, handoff |
+| Intent, tone, language, day words, slot, yes or no | Identity, calendar dates, slots, addresses, pincodes, stage changes, writes, wording, opt-out, handoff |
 
-One LLM call per customer message, at most. Opening messages, exact STOP and address collection need none.
+One LLM call per customer message, at most. Intent interpretation and address processing are separate: **the LLM never extracts, receives or checks an address.** Opening messages, opt-out, plain yes or no, and everything said while an address is being collected need no LLM.
+
+Words the app recognises by itself are in `vocabulary.yaml` (yes, no, opt-out, control phrases, days, weekdays, months, slots, address words). Its Hindi, Hinglish and Tamil entries are provisional until a native speaker reviews them.
 
 ## Privacy gate: `privacy.prepare(text, case)`
 Order matters. The first match wins.
@@ -13,22 +15,42 @@ Order matters. The first match wins.
 | Step | Test | Result |
 |---|---|---|
 | 1 | Normalise: NFKC, Hindi and Tamil digits to 0-9, trim | |
-| 2 | Text is only "STOP" in any letter case, ignoring punctuation | Local: `opt_out` |
-| 3 | Text is a listed plain yes or no, and we are waiting for confirmation | Local: `yes` or `no` |
-| 4 | We just asked for one address field, and the text is not a listed control phrase (refuse, stop, discount, human) | Local: that field |
-| 5 | A run of 5 to 7 digits, or an address word (flat, house, plot, road, nagar, sector, near, landmark, के पास, அருகில்) together with any digit. In an `ADDRESS_ISSUE` case, an address word alone is enough | Local: `parse_address` |
-| 6 | Anything else | Mask phone numbers, emails and any digit run of 4 or more, then call the LLM |
+| 2 | Whole message is an exact opt-out word, or the message contains an opt-out phrase | Local: `opt_out`. This has priority over every other reading |
+| 3 | Whole message is a listed yes or no | Confirmation pending: local `yes` or `no`. Nothing pending: local `unclear` |
+| 4 | **Address mode**: the case is `ADDRESS_ISSUE` with no address confirmed yet, or we last asked for an address part, or the draft action is `address` | Local, see below. Never the LLM |
+| 5 | Phone numbers removed first, then any address signal in what is left | Local, see below. Never the LLM |
+| 6 | Anything else | Mask phone numbers, emails, digit runs of 4 or more, and this case's stored name and address line. Then call the LLM |
+
+**Address signals:** a listed address word; a house-number shape (`B-17`, `12/4`, `#302`); a run of 5 to 7 digits, or 3 and 3 digits with a space or hyphen.
+
+**Local processing (steps 4 and 5),** first match wins:
+1. A control phrase (refuse, wants_offer, wants_human) gives that intent.
+2. `parse_address` finds any part: `fix_address` with those parts.
+3. Day or slot words from `vocabulary.yaml`: `reschedule`.
+4. The message mentions an address but holds no part ("the address is wrong"): `fix_address` with every part missing.
+5. We asked for exactly one address part: the whole text is that part.
+6. Otherwise `unclear`. The agent asks again, field by field, and the second time sends the case to the desk.
+
+**Phone numbers** are 10 digits starting 6 to 9, with or without `+91`, `91` or `0`, and with any spaces, hyphens, dots or brackets between the digits. Any other run of 7 or more digits with such separators is masked too. The same function filters the logs.
 
 The LLM receives the masked message, the reason code, the stage, the last question type and the brand. It never receives a name, phone, address, pincode, AWB or key.
 
-**Known limit:** an address with no digits, or with no listed word, could pass step 5. Test R10 records every LLM request and searches it for known addresses. In an `ADDRESS_ISSUE` case, if the parser finds only part of an address, ask field by field instead of calling the LLM.
+### Limits of redaction
+This lowers the risk of leakage. It does not remove it, and no document or demo may claim that it does.
+- A free-form address with no digit, no listed word and no house-number shape, sent in a case that is not about an address, reaches step 6 and the LLM.
+- A customer's name or another person's name typed in free text is masked only if it is the stored name.
+- A phone number written in words is not detected.
+- In address mode, a question or off-topic remark is read as `unclear`, because no LLM is used there.
+
+Tests must inspect the **actual outbound request body** for every test case, not only the output of `prepare`. That test belongs to the step that builds `understand.py`.
 
 ## Output schema
 ```python
 class Understanding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     intent: Literal["reschedule","pay_online","refuse","deny_order","fix_address","yes","no",
-                    "wants_offer","opt_out","abuse","off_topic","question","wants_human","unclear"]
+                    "wants_offer","opt_out","abuse","off_topic","question","wants_human",
+                    "reports_fraud","payment_failed","unclear"]
     day: Literal["today","tomorrow","day_after_tomorrow","in_3_days","later",
                  "mon","tue","wed","thu","fri","sat","sun","date","none"]
     day_of_month: int | None          # only with day="date"
@@ -37,7 +59,7 @@ class Understanding(BaseModel):
     language: Literal["en","hi","hinglish","ta","unknown"]
     abusive: bool
 ```
-Local results use the same type, so `rules.decide` has one input.
+Local results use the same type. It carries no address, pincode or validation fields: parsed address parts go into the recovery draft, and `rules.decide` reads them from its `DecisionContext` (06).
 
 - An invalid result is retried once, then becomes `unclear`.
 - Timeout: 6 seconds per try. Temperature 0. Output limit 200 tokens.
@@ -57,6 +79,8 @@ Rules
 - opt_out only if the customer asks to stop receiving messages. "stop wasting my time" is abuse, not opt_out.
 - An insult together with a usable request: label the request and set abusive=true.
 - yes only if the customer accepts the last question unchanged. "Yes, but in the morning" is reschedule.
+- reports_fraud: the customer alleges fraud or a scam. Saying only that they did not order is deny_order.
+- payment_failed: an online payment was tried and failed, or money was taken without the order updating.
 - wants_offer: any request for a discount, refund, free delivery or compensation.
 - deny_order: says they did not order. refuse: ordered, but no longer wants it.
 - If two intents fit equally, return unclear.
@@ -76,14 +100,23 @@ Six examples follow in the real prompt: one per language, "stop bhejna band karo
 1. Start with `preferred_language`; if empty, use the city map in 01.
 2. After each message, switch if the LLM returns a known language.
 3. Hindi script gets Hindi script. Roman Hindi gets Hinglish. Tamil in either script gets Tamil script.
-4. Local parsing keeps the current language, except that a message with Devanagari or Tamil letters sets it.
+4. Local results keep the current language, except that a message with Devanagari or Tamil letters sets it.
 
 ## Replies
-`replies.py` loads `replies.yaml`, which holds each template in four languages. Parameters are typed: brand, date, slot, item, amount, address. A test checks that every template exists in all four languages and that none contains an offer.
+`replies.py` loads `replies.yaml`, which holds each template in four languages. Parameters are typed: brand, date, slot, item, amount, line1, landmark, pincode, desk_contact. Weekday, month and slot display names are templates too, so a date is written in full in the customer's language. A test checks that every template exists in all four languages and that none contains an offer.
 
-Customer questions are answered from known facts only: brand, item, amount due and failure reason. Anything else gets the desk contact.
+Customer questions are answered from facts read from the TMS only:
+
+| Question | Template |
+|---|---|
+| what_order, amount | `answer_order` |
+| who_are_you | `opening` |
+| why_failed | `why_<reason_code>`; an unknown code gets `desk_contact` |
+| when, other | `desk_contact` |
+
+The courier's free-text remark is never shown.
 
 ## Provider
-`understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. If the provider is down, exact STOP, plain yes or no, and address flows still work; other messages get one apology and go to the desk.
+`understand.py` has one function, `call_model(prompt, schema)`. Changing provider means editing that function. There is no automatic fallback to a second provider: it would need its own test results. If the provider is down, opt-out, plain yes or no, and address flows still work; other messages get one apology and go to the desk.
 
 **First choice: Gemini 3.1 Flash-Lite, paid tier.** The free tier may use content to improve Google's products, so it is ruled out. Move to Gemini 3.8 Flash only if the test set shows a real gain.

@@ -3,18 +3,18 @@
 ## Threats
 | Threat | Control | Remaining risk |
 |---|---|---|
-| Customer data reaches the LLM provider | Privacy gate; no name, phone, address or AWB sent; paid tier | Unusual address wording |
+| Customer data reaches the LLM provider | Privacy gate; no LLM while an address is collected; address signals stay local; paid tier | Redaction is not complete: see "Limits of redaction" in 05 |
 | Prompt injection | LLM has no tools, returns fixed values, and never writes replies | Wrong intent, caught by confirmation |
 | TMS key leak | Fernet encryption, deleted 7 days after last use, filtered from logs | Anyone with the environment secret can decrypt |
 | Reading another tenant's case | Every query includes `tenant_id`; ids are random UUIDs | The eval contract has no login |
 | Open eval endpoints | Environment flag, size cap, 60 requests per minute per address | Must be public during evaluation |
 | Fake webhook | Secret path; data always fetched from the TMS | One wasted call |
 | Desk access | Password, signed HttpOnly SameSite cookie, 12 hours | Shared password. Real accounts are needed before production |
-| Message after opt-out | Every send checks `opt_outs` in the same transaction | None known |
+| Message after opt-out | Opt-out closes the case transactionally; every send checks `opt_outs` | TMS may lag until the outbox succeeds |
 | SQL injection | Parameters only | None known |
 | Operator promises a discount | Not blocked; recorded with the operator's name | Desk training |
 
-Personal data in the database is encrypted in the app: name, phone and address line. City, pincode and AWB are not. Logs pass through a filter that removes keys and digit runs of 6 or more.
+Personal data in the database is encrypted in the app: name, phone and address line. City, pincode and AWB are not. Logs pass through a filter that removes keys, phone numbers in any format (the privacy gate's function) and digit runs of 6 or more.
 
 ## Performance
 Load is small: 2,000 NDRs, limited by the TMS at 30 calls a minute, not by this app.
@@ -47,6 +47,7 @@ JSON logs carry `request_id`, `case_id` and `write_id`. The console shows a smal
 | Database down | Pool error | 503; nothing is sent to the TMS | Host restarts it; the client retries |
 | LLM down or timed out | Exception | Retry once, then apologise and send to desk | Automatic |
 | Invalid LLM output | Pydantic | Retry once, then treat as unclear | Automatic |
+| Opt-out sync fails | Write status | Customer stays suppressed; retry | Worker, then desk |
 | TMS key refused | 401 | Stop writes for the tenant, alert | New key |
 | TMS 429 | Status | Wait for Retry-After | Automatic |
 | TMS 500 or timeout | Status, exception | unknown, retry the same request | Worker, then desk |

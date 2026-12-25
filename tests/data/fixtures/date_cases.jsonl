@@ -1,0 +1,19 @@
+{"id": "tomorrow", "now": "2026-12-28T08:00:00+05:30", "day": "tomorrow", "day_of_month": null, "slot": "evening", "expect": {"date": "2026-12-29", "slot": "evening", "reason": "ok"}, "note": ""}
+{"id": "today-before-slot", "now": "2026-12-28T08:59:59+05:30", "day": "today", "day_of_month": null, "slot": "morning", "expect": {"date": "2026-12-28", "slot": "morning", "reason": "ok"}, "note": ""}
+{"id": "today-slot-starts-now", "now": "2026-12-28T09:00:00+05:30", "day": "today", "day_of_month": null, "slot": "morning", "expect": {"date": "2026-12-28", "slot": "afternoon", "reason": "slot_passed"}, "note": ""}
+{"id": "all-slots-passed", "now": "2026-12-28T16:00:00+05:30", "day": "today", "day_of_month": null, "slot": "evening", "expect": {"date": "2026-12-29", "slot": "morning", "reason": "slot_passed"}, "note": ""}
+{"id": "any-after-nine", "now": "2026-12-28T10:00:00+05:30", "day": "today", "day_of_month": null, "slot": "any", "expect": {"date": "2026-12-28", "slot": "afternoon", "reason": "slot_passed"}, "note": ""}
+{"id": "weekday-is-today", "now": "2026-12-28T10:00:00+05:30", "day": "mon", "day_of_month": null, "slot": "morning", "expect": {"date": "2026-12-28", "slot": "afternoon", "reason": "slot_passed"}, "note": ""}
+{"id": "year-change", "now": "2026-12-31T10:00:00+05:30", "day": "date", "day_of_month": 2, "slot": "morning", "expect": {"date": "2027-01-02", "slot": "morning", "reason": "ok"}, "note": ""}
+{"id": "new-year-sunday", "now": "2026-12-31T10:00:00+05:30", "day": "date", "day_of_month": 3, "slot": "evening", "expect": {"date": "2027-01-02", "slot": "evening", "reason": "sunday"}, "note": ""}
+{"id": "in-3-days-sunday", "now": "2026-12-31T10:00:00+05:30", "day": "in_3_days", "day_of_month": null, "slot": "morning", "expect": {"date": "2027-01-02", "slot": "morning", "reason": "sunday"}, "note": ""}
+{"id": "tomorrow-sunday", "now": "2027-01-02T10:00:00+05:30", "day": "tomorrow", "day_of_month": null, "slot": "morning", "expect": {"date": "2027-01-04", "slot": "morning", "reason": "sunday"}, "note": ""}
+{"id": "today-sunday", "now": "2027-01-03T10:00:00+05:30", "day": "today", "day_of_month": null, "slot": "morning", "expect": {"date": "2027-01-04", "slot": "morning", "reason": "sunday"}, "note": ""}
+{"id": "past-day-is-next-month", "now": "2026-12-28T08:00:00+05:30", "day": "date", "day_of_month": 27, "slot": "morning", "expect": {"date": "2026-12-31", "slot": "morning", "reason": "window"}, "note": ""}
+{"id": "end-of-month", "now": "2026-12-28T08:00:00+05:30", "day": "date", "day_of_month": 31, "slot": "morning", "expect": {"date": "2026-12-31", "slot": "morning", "reason": "ok"}, "note": ""}
+{"id": "missing-from-short-month", "now": "2027-02-23T08:00:00+05:30", "day": "date", "day_of_month": 31, "slot": "morning", "expect": {"date": "2027-02-26", "slot": "morning", "reason": "window"}, "note": ""}
+{"id": "in-neither-month", "now": "2027-01-31T08:00:00+05:30", "day": "date", "day_of_month": 30, "slot": "morning", "expect": null, "note": ""}
+{"id": "day-out-of-range", "now": "2026-12-28T08:00:00+05:30", "day": "date", "day_of_month": 32, "slot": "morning", "expect": null, "note": ""}
+{"id": "date-without-number", "now": "2026-12-28T08:00:00+05:30", "day": "date", "day_of_month": null, "slot": "morning", "expect": null, "note": ""}
+{"id": "later", "now": "2026-12-28T08:00:00+05:30", "day": "later", "day_of_month": null, "slot": "morning", "expect": {"date": "2026-12-31", "slot": "morning", "reason": "window"}, "note": ""}
+{"id": "utc-input-crosses-ist-midnight", "now": "2026-12-28T19:00:00+00:00", "day": "today", "day_of_month": null, "slot": "morning", "expect": {"date": "2026-12-29", "slot": "morning", "reason": "ok"}, "note": "00:30 IST on the 29th"}

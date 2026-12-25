@@ -6,7 +6,7 @@
 |---|---|---|---|
 | tenants | One row per TMS key | Eval start, app start | Encrypted eval key deleted 7 days after last use |
 | ndrs | Copy of the TMS event | Intake | Encrypted personal data deleted 30 days after the case closes |
-| cases | Recovery state | `cases/store.py` | Pilot length; address in `draft` cleared at close |
+| cases | Recovery state; `previous_case_id` links a later attempt to the closed one | `cases/store.py` | Pilot length; address in `draft` cleared at close |
 | messages | Conversation | `cases/store.py` | Body replaced with "(deleted)" after 30 days |
 | tms_writes | Writes and retry list | `tms/writer.py` | Address body cleared after 30 days; the rest kept as audit |
 | events | Timeline | `cases/store.py` | Pilot length |
@@ -21,10 +21,12 @@ Retention periods are proposals for Dellivery's legal team to confirm.
 | Same NDR twice | Primary key `(tenant_id, ndr_id)` with ON CONFLICT DO NOTHING | Yes |
 | Same AWB, later NDR | Separate row; the latest `attempted_at` is used | Q1 |
 | Two open cases | `cases_one_open` | Yes |
+| Link to another NDR or tenant | Composite foreign key on `previous_case_id` | Yes |
+| Reply after opt-out | Opt-out bumps `version`; every send checks `opt_outs` | Yes |
 | Two bookings | `one_live_reattempt` | Yes, 20 at once |
 | Two messages at once | Lease on `cases` | Yes, 20 at once |
 | Crash while holding the lease | It expires after 90 seconds | Yes |
-| Agent replies after takeover | Guarded insert on owner and version | Yes, 200 races |
+| Agent replies after takeover | Guarded insert on owner and version | Yes, both orders forced; races |
 | Two operators | `UPDATE ... WHERE operator IS NULL` | Yes |
 
 Default isolation (READ COMMITTED) is enough because each guard is a single statement or a unique index.
@@ -48,6 +50,8 @@ RETURNING id;
 ```
 
 Dashboard totals scan `cases` for one tenant. At pilot size this needs no summary table. Lists use keyset paging on `(created_at, id)`, 50 rows.
+
+**Opt-out outbox:** the `opt_out` row in `tms_writes` is inserted in the same transaction as the `opt_outs` row and the case closure.
 
 **JSONB** is used only for data that is stored and shown whole: `draft`, `body`, `evidence`, `understanding`, `detail`. Nothing filters on it.
 

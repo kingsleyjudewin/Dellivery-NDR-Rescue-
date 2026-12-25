@@ -1,0 +1,18 @@
+{"id": "phone-plain", "text": "call me on 9000000001 tomorrow", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": ["9000000001"]}
+{"id": "phone-spaced", "text": "mera number 900 000 0002 hai, kal aana", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": ["900 000 0002"]}
+{"id": "phone-hyphen", "text": "reach me 90000-00003 in the evening", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": ["90000-00003"]}
+{"id": "phone-country-code", "text": "+91 90000 00004 pe message karo kal", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": ["90000 00004"]}
+{"id": "phone-brackets", "text": "(+91) 90000.00005 tomorrow please", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": ["90000.00005"]}
+{"id": "address-no-pincode", "text": "Z-99, Example Residency, Test Mill ke paas", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["Z-99", "Example Residency"]}
+{"id": "address-house-shape-only", "text": "99/7 Sample Gardens", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["99/7 Sample Gardens"]}
+{"id": "address-spaced-pincode", "text": "it is 999 999", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["999 999"]}
+{"id": "address-mode-no-signal", "text": "Sample Gardens behind the old mill", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": null, "route": "local", "intent": "fix_address", "must_not_leak": ["Sample Gardens"]}
+{"id": "address-mode-day-words", "text": "kal shaam ko bhej do", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": null, "route": "local", "intent": "reschedule", "must_not_leak": []}
+{"id": "landmark-answer", "text": "Test Water Tank", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "landmark", "route": "local", "intent": "fix_address", "must_not_leak": ["Test Water Tank"]}
+{"id": "stop-exact", "text": "STOP!", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "opt_out", "must_not_leak": []}
+{"id": "stop-phrase", "text": "stop bhejna band karo", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "opt_out", "must_not_leak": []}
+{"id": "stop-inside-address-mode", "text": "please stop messaging me", "reason_code": "ADDRESS_ISSUE", "pending": null, "asked": "pincode", "route": "local", "intent": "opt_out", "must_not_leak": []}
+{"id": "stop-as-abuse", "text": "stop wasting my time", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": []}
+{"id": "yes-pending", "text": "Haan sahi hai", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": "slot", "asked": null, "route": "local", "intent": "yes", "must_not_leak": []}
+{"id": "yes-contextless", "text": "yes", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "local", "intent": "unclear", "must_not_leak": []}
+{"id": "no-contextless", "text": "நீங்கள் சொன்னது இல்லை", "reason_code": "CUSTOMER_NOT_REACHABLE", "pending": null, "asked": null, "route": "llm", "intent": null, "must_not_leak": []}
