@@ -6,6 +6,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.agent import replies  # noqa: F401  (loading checks the wording, so bad wording stops startup)
 from app.config import load_settings
 from app.db import apply_schema, open_pool
 
