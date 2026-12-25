@@ -21,13 +21,16 @@ Nothing has been pushed or deployed. The image was built and its health check ru
 5. In Render: **New > Blueprint**, choose the repository. It reads `render.yaml`.
 6. **Read the two prices Render shows before you confirm.** On 25 December 2026 the plan was about $7 a month
    for the web service and $6 for the database (09). Both cost money from the moment they are created.
-7. Enter `LLM_API_KEY`, `ENCRYPTION_KEY`, `PII_PEPPER` and `DESK_CONTACT` when asked.
+7. Enter `LLM_API_KEY`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_CONTACT`, `TMS_API_KEY` (the desk's sandbox key) and
+   `DESK_PASSWORD` (long and new) when asked. Render generates `COOKIE_SECRET`.
+   The worker starts contacting that key's open NDRs, up to `MAX_OPEN_CASES` at once. Set `WORKER_ENABLED` to
+   `false` to stop it.
 8. The tables are created at first start. Do not run `schema.sql` by hand.
 
 ## Check it
 9. Health:
    ```bash
-   curl https://<service>.onrender.com/healthz          # {"ok":true,"worker_last_run":null}
+   curl https://<service>.onrender.com/healthz          # {"ok":true,"worker_last_run":"<a recent time>"}
    ```
 10. One conversation, with a sandbox key and an AWB that has a delivery failure:
     ```bash
@@ -42,4 +45,4 @@ Nothing has been pushed or deployed. The image was built and its health check ru
 - Before any schema change, `pg_dump` the database. There are no migration files yet: the schema is only
   applied to an empty database.
 - Run **one** instance. The TMS rate limiter and the request limit are in memory.
-- Reminders, desk handoff on silence, retrying unsettled writes and deleting old data need the Phase 3 worker.
+- The console is at `/desk`. Sign in with your name and `DESK_PASSWORD`.

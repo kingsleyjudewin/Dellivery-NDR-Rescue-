@@ -9,7 +9,7 @@ import httpx
 import psycopg
 from fastapi import FastAPI, Request
 
-from app import logs
+from app import logs, web
 from app.agent import replies  # noqa: F401  (loading checks the wording, so bad wording stops startup)
 from app.agent import understand
 from app.agent.dates import IST
@@ -100,6 +100,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
     app = FastAPI(title="Dellivery Rescue", lifespan=lifespan)
     for router in (eval_api.router, desk_api.router, chat_api.router):
         app.include_router(router)
+    web.serve(app)
 
     @app.exception_handler(Refused)
     async def refused(_request: Request, error: Refused):

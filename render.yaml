@@ -24,6 +24,17 @@ services:
         sync: false
       - key: EVAL_ENDPOINTS_ENABLED
         value: "true"
+      # The desk, the chat page and the background worker
+      - key: TMS_API_KEY
+        sync: false
+      - key: DESK_PASSWORD
+        sync: false
+      - key: COOKIE_SECRET
+        generateValue: true
+      - key: WORKER_ENABLED
+        value: "true"
+      - key: MAX_OPEN_CASES
+        value: "50"
 
 databases:
   - name: dellivery-rescue-db

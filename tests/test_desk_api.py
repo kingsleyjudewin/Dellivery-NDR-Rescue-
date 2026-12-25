@@ -208,7 +208,7 @@ def test_metrics_match_a_hand_count_of_20_cases(world):
 
     got = check(world.client.get("/api/desk/metrics"), "/api/desk/metrics")
     expected = {"ndrs": 20, "contacted": 20, "replied": 19, "rescues_booked": 12, "rescue_rate": None, "delivered": None,
-                "returns": 2, "opted_out": 2, "desk_queue": 1, "unknown_writes": 0}
+                "returns": 2, "opted_out": 2, "desk_queue": 1, "needs_you": 1, "unknown_writes": 0}
     assert {k: got[k] for k in expected} == expected
     groups = lambda name: {g["key"]: (g["contacted"], g["rescues_booked"], g["rate"]) for g in got[name]}
     assert groups("by_reason") == {"CUSTOMER_NOT_REACHABLE": (13, 7, None), "ADDRESS_ISSUE": (3, 3, None),

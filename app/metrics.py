@@ -8,7 +8,7 @@ from app.agent.dates import IST
 
 RATE_FROM = 30  # below this many contacted, only counts are shown
 # Prices from 09, read on 25 Dec 2026. The exchange rate is an assumption and is shown with the number.
-INR_PER_USD = 88.0
+INR_PER_USD = 90.0  # the assumption 09 states
 USD_PER_MILLION_IN, USD_PER_MILLION_OUT = 0.25, 1.50
 HOSTING_USD_PER_MONTH = 13.0
 RESCUE_ACTIONS = ("reattempt", "address", "prepaid")
@@ -27,6 +27,8 @@ SELECT n.ndr_id, n.reason_code,
   bool_and(c.stage = 'closed') AS closed,
   count(*) FILTER (WHERE c.stage <> 'closed' AND c.owner='human' AND c.operator IS NULL) AS queued,
   bool_or(c.operator IS NOT NULL) AS desk_touched,
+  bool_or((c.stage <> 'closed' AND c.owner='human') OR EXISTS (SELECT 1 FROM tms_writes w WHERE w.case_id=c.id
+          AND w.status='manual_review')) AS needs_you,
   (SELECT w.status FROM tms_writes w WHERE w.tenant_id=n.tenant_id AND w.ndr_id=n.ndr_id
       AND w.action = ANY(%(rescue)s) AND w.replaced_at IS NULL ORDER BY w.created_at DESC LIMIT 1) AS rescue_status,
   (SELECT count(*) FROM tms_writes w WHERE w.tenant_id=n.tenant_id AND w.ndr_id=n.ndr_id AND w.status='unknown') AS unknown,
@@ -79,11 +81,12 @@ async def summary(pool, tenant: str, now: datetime, since: date | None = None, u
         "delivered": None,  # the TMS has not been seen to report a delivery (U6)
         "returns": sum(r["outcome"] == "rto" for r in rows),
         "opted_out": sum(r["outcome"] == "opted_out" for r in rows),
+        "needs_you": sum(r["needs_you"] or False for r in rows),
         "desk_queue": sum(r["queued"] for r in rows), "unknown_writes": sum(r["unknown"] for r in rows),
         "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None,
         "cost_per_rescue_inr": round(cost / rescued, 2) if rescued else None,
         "cost_basis": f"Model tokens at paid-tier prices plus hosting of ${HOSTING_USD_PER_MONTH:.0f} a month for {days}"
-                      f" day(s), at ₹{INR_PER_USD:.0f} to the dollar (assumed). No messaging cost: the pilot uses a web chat page.",
+                      f" day(s), at ₹{INR_PER_USD:.0f} to the dollar (assumed). No WhatsApp cost is included: the pilot uses a web chat page and no rate has been agreed.",
         "by_reason": _groups(rows, lambda r: r["reason_code"]),
         "by_language": _groups(rows, lambda r: r["language"]),
         "by_resolver": _groups([r for r in rows if r["closed"]], lambda r: "desk" if r["desk_touched"] else "agent"),

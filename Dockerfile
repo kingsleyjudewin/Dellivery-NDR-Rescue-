@@ -1,3 +1,10 @@
+FROM node:24-slim AS console
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build
+
 FROM python:3.12-slim
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 UV_PYTHON_DOWNLOADS=never
@@ -7,6 +14,7 @@ RUN uv sync --frozen --no-dev
 COPY app app
 # The app reads its schema, approved wording and word lists from here.
 COPY docs/architecture/schema.sql docs/architecture/replies.yaml docs/architecture/vocabulary.yaml docs/architecture/
+COPY --from=console /web/dist web/dist
 RUN useradd --no-create-home app
 USER app
 EXPOSE 10000

@@ -18,5 +18,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# Console build
+web/node_modules/
+web/dist/
+
 # TMS probe output: may hold phone numbers
 tms_probe_report*.json

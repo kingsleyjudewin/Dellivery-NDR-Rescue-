@@ -6,4 +6,7 @@
 !docs/architecture/schema.sql
 !docs/architecture/replies.yaml
 !docs/architecture/vocabulary.yaml
+!web
+web/node_modules
+web/dist
 **/__pycache__
