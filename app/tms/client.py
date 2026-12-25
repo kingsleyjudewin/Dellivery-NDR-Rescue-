@@ -63,13 +63,16 @@ class TmsClient:
 
     pincode_cache: dict[tuple[str, str], tuple[float, bool]] = {}
 
-    def __init__(self, http: httpx.AsyncClient, tenant: str, key: str, limiter, sleep=asyncio.sleep, clock=time.monotonic):
+    def __init__(self, http: httpx.AsyncClient, tenant: str, key: str, limiter, sleep=asyncio.sleep, clock=time.monotonic,
+                 background=False):
         self.http, self.tenant, self.limiter = http, tenant, limiter
+        self.background = background  # worker calls: they get at most 12 a minute of the key
         self.sleep, self.clock = sleep, clock
         self._headers = {"Authorization": f"Bearer {key}"}
 
     async def send(self, method: str, path: str, name: str, deadline: float, background=False, **request) -> Answer:
         """One attempt. `name` is what gets logged: it never holds an AWB, key or body."""
+        background = background or self.background
         if not await self.limiter.acquire(self.tenant, deadline, background):
             return Answer(429, retry_after=self.limiter.wait_time(self.tenant, background))  # not sent
         headers = self._headers | request.pop("headers", {})
@@ -115,6 +118,13 @@ class TmsClient:
         if not answer.ok:
             raise TmsUnavailable()
         return max(answer.data.get("data", []), key=lambda ndr: ndr["attempted_at"], default=None)
+
+    async def get_open_ndrs(self, page: int, deadline: float) -> tuple[list[dict], int | None]:
+        """One page of the open NDRs, and the next page's number."""
+        answer = await self._read("/v1/ndr", "/v1/ndr", deadline, params={"status": "open", "page": page, "per_page": 50})
+        if not answer.ok:
+            raise TmsUnavailable()
+        return answer.data.get("data", []), answer.data.get("next_page")
 
     async def get_shipment(self, awb: str, deadline: float, background=False) -> dict | None:
         answer = await self._read(f"/v1/shipments/{quote(awb, safe='')}", "/v1/shipments/{awb}", deadline, background)

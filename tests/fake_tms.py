@@ -73,6 +73,12 @@ class FakeTms:
 
     def _apply(self, method, path, query, headers, content) -> tuple[int, dict]:
         not_found = 404, {"error": {"code": "NOT_FOUND", "message": "No such shipment"}}
+        if path == ["ndr"] and "awb" not in query:
+            page, per_page = int(query.get("page", ["1"])[0]), int(query.get("per_page", ["50"])[0])
+            every = [n for n in self.ndrs.values() if n["status"] == "open"]
+            rows = every[(page - 1) * per_page: page * per_page]
+            more = page * per_page < len(every)
+            return 200, {"data": rows, "page": page, "per_page": per_page, "total": len(every), "next_page": page + 1 if more else None}
         if path == ["ndr"]:
             found = [self.ndrs[a] for a in query.get("awb", []) if a in self.ndrs]
             return 200, {"data": found, "page": 1, "per_page": 1, "total": len(found), "next_page": None}

@@ -75,7 +75,13 @@ Prices were read on 25 Dec 2026 from [Render](https://render.com/pricing) and [G
 **LLM cost estimate:** 1,200 tokens in and 120 out is $0.00048, about ₹0.04 a message. Replace this with the figures in `llm_calls`.
 
 ### Settings
-`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`. The app refuses to start if a secret is missing.
+`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`, `PILOT_BRANDS`, `MAX_OPEN_CASES`, `QUIET_HOURS`. The app refuses to start if a secret the eval endpoints need is missing, or `TMS_API_KEY` while the worker is on. The desk and chat are off until `DESK_PASSWORD` and `COOKIE_SECRET` are both set.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PILOT_BRANDS` | empty (all) | Comma-separated brands the worker contacts |
+| `MAX_OPEN_CASES` | 50 | The worker opens no more than this at once, so 2,000 NDRs do not flood the desk |
+| `QUIET_HOURS` | off | For example `21-9` (IST): no first messages or reminders. **A question for the client**: the brief sets no hours, and its 30-minute target conflicts with any |
 
 ### Deploy order
 1. Create the database and run `schema.sql`. Later changes are numbered SQL files, run once at start under an advisory lock.

@@ -1,4 +1,6 @@
 """The web application: startup, shutdown, wiring and the health check."""
+import asyncio
+import hashlib
 from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import partial
@@ -20,6 +22,7 @@ from app.db import apply_schema, open_pool
 from app.tms.client import TmsClient, TmsKeyRefused, new_http_client
 from app.tms.limiter import Limiter
 from app.tms.writer import Writer
+from app.worker import Worker
 
 REQUESTS_PER_MINUTE = 60  # per caller of the evaluation endpoints
 
@@ -28,18 +31,26 @@ def build_service(settings: Settings, pool, tms_http: httpx.AsyncClient, llm_htt
     crypto = Crypto(settings.encryption_key, settings.pii_pepper)
     limiter = Limiter()
 
-    async def tms_for(tenant_id: str) -> TmsClient:
-        encrypted = await store.use_tenant_key(pool, tenant_id)
-        if encrypted is None:
-            raise TmsKeyRefused()
-        key = crypto.decrypt(encrypted)
+    async def tms_for(tenant_id: str, background: bool = False) -> TmsClient:
+        if settings.tms_api_key and tenant_id == key_hash(settings.tms_api_key):
+            key = settings.tms_api_key
+        else:
+            encrypted = await store.use_tenant_key(pool, tenant_id)
+            if encrypted is None:
+                raise TmsKeyRefused()
+            key = crypto.decrypt(encrypted)
         logs.hide(key)
-        return TmsClient(tms_http, tenant_id, key, limiter)
+        return TmsClient(tms_http, tenant_id, key, limiter, background=background)
 
     call = partial(understand.call_model, llm_http, settings.llm_api_key, settings.llm_model)
     return Service(pool, crypto, Writer(pool, settings.tms_keys_dedupe), tms_for,
                    partial(understand.understand, pool, call, settings.llm_model),
-                   lambda: datetime.now(IST), settings.desk_contact)
+                   lambda: datetime.now(IST), settings.desk_contact, partial(tms_for, background=True))
+
+
+def key_hash(key: str) -> str:
+    """A tenant's id is the hash of its TMS key."""
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
@@ -49,8 +60,11 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         settings = load_settings()
         logs.setup()
-        for secret in (settings.llm_api_key, settings.encryption_key, settings.pii_pepper):
-            logs.hide(secret)
+        for secret in (settings.llm_api_key, settings.encryption_key, settings.pii_pepper, settings.tms_api_key,
+                       settings.desk_password, settings.cookie_secret):
+            if secret:
+                logs.hide(secret)
+        store.REMINDER_MINUTES = settings.reminder_minutes
         pool = await open_pool(settings.database_url)
         try:
             await apply_schema(pool)
@@ -59,7 +73,19 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.pool, app.state.settings = pool, settings
                 app.state.service = build_service(settings, pool, tms_http, llm_http)
                 app.state.visitors = Limiter(limit=REQUESTS_PER_MINUTE)
-                yield
+                app.state.worker, task = None, None
+                if settings.tms_api_key:
+                    await store.desk_tenant(pool, key_hash(settings.tms_api_key))
+                if settings.worker_enabled:
+                    app.state.worker = Worker(app.state.service, settings, key_hash(settings.tms_api_key),
+                                              app.state.service.now)
+                    task = asyncio.create_task(app.state.worker.run())
+                try:
+                    yield
+                finally:
+                    if task:
+                        task.cancel()
+                        await asyncio.gather(task, return_exceptions=True)
         finally:
             await pool.close()
 
@@ -85,7 +111,8 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 await conn.execute("SELECT 1")
         except psycopg.Error:
             return eval_api.error_response(503, "database_unavailable", "The database is not reachable.")
-        return {"ok": True, "worker_last_run": None}  # there is no worker yet
+        worker = request.app.state.worker
+        return {"ok": True, "worker_last_run": worker and worker.last_run and worker.last_run.isoformat()}
 
     return app
 

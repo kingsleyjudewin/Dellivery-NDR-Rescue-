@@ -21,6 +21,30 @@ class Settings:
     eval_enabled: bool = False
     eval_budget_seconds: float = 50
     tms_keys_dedupe: bool = True
+    # The worker
+    worker_enabled: bool = False
+    tms_api_key: str = ""  # the desk's own key, whose NDRs the worker sweeps
+    pilot_brands: tuple[str, ...] = ()  # empty: every brand
+    max_open_cases: int = 50
+    quiet_hours: tuple[int, int] | None = None  # IST hours with no new messages, such as (21, 9). Off by default
+    reminder_minutes: int = 45
+    handoff_minutes: int = 90
+    # The desk and the chat page: off unless both are set
+    desk_password: str = ""
+    cookie_secret: str = ""
+
+    @property
+    def desk_enabled(self) -> bool:
+        return bool(self.desk_password and self.cookie_secret)
+
+
+def _hours(text: str) -> tuple[int, int] | None:
+    if not text:
+        return None
+    start, end = (int(part) for part in text.split("-"))
+    if not (0 <= start < 24 and 0 <= end < 24 and start != end):
+        raise RuntimeError("QUIET_HOURS must look like 21-9")
+    return start, end
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
@@ -30,7 +54,15 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     missing = [name for name in REQUIRED if not value(name)]
     if missing:
         raise RuntimeError(f"Missing required setting(s): {', '.join(missing)}")
+    worker = value("WORKER_ENABLED").lower() == "true"
+    if worker and not value("TMS_API_KEY"):
+        raise RuntimeError("Missing required setting(s): TMS_API_KEY")
     return Settings(
+        worker_enabled=worker, tms_api_key=value("TMS_API_KEY"),
+        pilot_brands=tuple(b.strip() for b in value("PILOT_BRANDS").split(",") if b.strip()),
+        max_open_cases=int(value("MAX_OPEN_CASES", "50")), quiet_hours=_hours(value("QUIET_HOURS")),
+        reminder_minutes=int(value("REMINDER_MINUTES", "45")), handoff_minutes=int(value("HANDOFF_MINUTES", "90")),
+        desk_password=value("DESK_PASSWORD"), cookie_secret=value("COOKIE_SECRET"),
         database_url=value("DATABASE_URL"), llm_api_key=value("LLM_API_KEY"),
         encryption_key=value("ENCRYPTION_KEY"), pii_pepper=value("PII_PEPPER"), desk_contact=value("DESK_CONTACT"),
         tms_base_url=value("TMS_BASE_URL", DEFAULT_TMS_URL), llm_model=value("LLM_MODEL", DEFAULT_MODEL),

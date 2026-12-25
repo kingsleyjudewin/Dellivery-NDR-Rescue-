@@ -65,7 +65,7 @@ async def start(request: Request):
     body = await _read(request, Start)
     state = request.app.state
     logs.hide(body.tms_api_key)
-    tenant = hashlib.sha256(body.tms_api_key.encode()).hexdigest()
+    tenant = hashlib.sha256(body.tms_api_key.encode()).hexdigest()  # as in main.key_hash
     await store.save_tenant_key(state.pool, tenant, state.service.crypto.encrypt(body.tms_api_key))
     try:
         case_id, texts = await state.service.start_case(tenant, body.awb, deadline_in(state.settings.eval_budget_seconds))

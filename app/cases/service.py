@@ -44,6 +44,7 @@ class Service:
     understand: Callable[..., Awaitable[Understanding]]
     now: Callable[[], datetime]  # timezone-aware
     desk_contact: str
+    background: Callable[[str], Awaitable[TmsClient]] | None = None  # like tms_for, for the worker
 
     # ---- starting ----
 
@@ -52,6 +53,13 @@ class Service:
         ndr = await tms.get_ndr(awb, deadline)
         if ndr is None:
             raise NotFound()
+        return await self._open(tenant_id, ndr)
+
+    async def contact(self, tenant_id: str, ndr: dict) -> None:
+        """First message for an NDR the worker found."""
+        await self._open(tenant_id, ndr)
+
+    async def _open(self, tenant_id: str, ndr: dict) -> tuple[str, list[str]]:
         customer = ndr.get("customer") or {}
         pii = {"name": customer.get("name"), "phone": customer.get("phone"),
                "line1": (ndr.get("address") or {}).get("line1")}
@@ -67,6 +75,19 @@ class Service:
             pii_enc=self.crypto.encrypt(pii), language=language, opening=opening,
             handoff=None if known else "unknown_reason")
         return str(case_id), messages
+
+    # ---- work the worker finishes ----
+
+    async def settle(self, case: dict, write: dict | None) -> None:
+        """A write finished after its request ended: tell the customer and close, or hand to the desk."""
+        if write and write["status"] in ("acknowledged", "verified"):
+            action = write["action"]
+            params = {"date": date.fromisoformat(write["body"]["date"]), "slot": write["body"]["slot"]} \
+                if action == "reattempt" else {}
+            await self._finish(case, None, [Reply(DONE[action], params)], case["draft"], stage="closed", outcome=action)
+        else:
+            reason = "write_rejected" if write and write["status"] == "rejected" else "write_review"
+            await self._finish(case, None, [Reply("to_desk")], case["draft"], stage="executing", handoff=reason)
 
     # ---- one customer message ----
 
@@ -181,12 +202,12 @@ class Service:
         else:
             handoff = action.reason if action and action.kind == "hand_off" else None
         if case["stage"] == "closed" and handoff:
-            messages = self._render(case, decision.replies)
+            messages = self.render(case, decision.replies)
             await store.linked_to_desk(self.pool, case, message_id, messages, handoff)
             return [body for _, body in messages]
         if action and action.kind == "write":
             return await self._write(case, message_id, decision, saved, deadline)
-        messages = self._render(case, decision.replies)
+        messages = self.render(case, decision.replies)
         sent = await store.send_guarded(
             self.pool, case, message_id, messages, stage=decision.stage, outcome=decision.outcome, draft=saved,
             unclear_count=decision.unclear_count, handoff=handoff)
@@ -221,7 +242,7 @@ class Service:
         return await self._finish(case, message_id, [Reply("to_desk")], saved, stage="executing", handoff=reason)
 
     async def _finish(self, case, message_id, wanted, draft, *, stage, outcome=None, handoff=None) -> list[str]:
-        messages = self._render(case, wanted)
+        messages = self.render(case, wanted)
         sent = await store.send_guarded(self.pool, case, message_id, messages, stage=stage, outcome=outcome,
                                         draft=draft, handoff=handoff)
         return [body for _, body in messages] if sent else []
@@ -237,7 +258,7 @@ class Service:
             log.warning("case=%s opt-out not yet synced", case["id"])
         return [confirmation]
 
-    def _render(self, case, wanted) -> list[tuple[str, str]]:
+    def render(self, case, wanted) -> list[tuple[str, str]]:
         amount = case["cod_amount"]
         known = {"brand": case["brand"], "item": case["item_name"], "desk_contact": self.desk_contact,
                  "amount": "" if amount is None else f"{amount:.2f}".removesuffix(".00")}

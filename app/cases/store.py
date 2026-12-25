@@ -378,7 +378,42 @@ async def drop_unused_tenant(pool, tenant_id: str) -> None:
                            " (SELECT 1 FROM ndrs n WHERE n.tenant_id=t.id)", (tenant_id,))
 
 
-# ---- the desk (its API is Phase 3) ----
+# ---- timers (the worker) ----
+
+async def desk_tenant(pool, tenant_id: str) -> None:
+    """The desk's own key lives in the environment, so nothing is stored for it."""
+    async with pool.connection() as conn:
+        await conn.execute("INSERT INTO tenants(id, label) VALUES (%s,'desk') ON CONFLICT (id) DO UPDATE SET label='desk'",
+                           (tenant_id,))
+
+
+async def remind(pool, case: dict, messages: list[tuple[str, str]], next_at) -> bool:
+    """The one reminder. False if the case changed since it was read."""
+    async with pool.connection() as conn, conn.transaction():
+        if await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"]):
+            return False
+        result = await conn.execute(
+            "UPDATE cases SET reminders_sent=1, next_action_at=%s, version=version+1 WHERE id=%s AND version=%s"
+            " AND owner='agent' AND reminders_sent=0", (next_at, case["id"], case["version"]))
+        if not result.rowcount:
+            return False
+        await add_messages(conn, case["id"], messages)
+        await record(conn, case["id"], "reminder_sent")
+    return True
+
+
+async def hand_to_desk(pool, case: dict, reason: str) -> bool:
+    """For timers: no message to the customer."""
+    async with pool.connection() as conn, conn.transaction():
+        row = await _one(conn, "SELECT id FROM cases WHERE id=%s AND version=%s AND owner='agent' AND stage <> 'closed'"
+                               " FOR UPDATE", (case["id"], case["version"]))
+        if not row:
+            return False
+        await _hand_off(conn, case["id"], reason)
+    return True
+
+
+# ---- the desk ----
 
 async def take_over(pool, case_id, operator: str) -> bool:
     async with pool.connection() as conn, conn.transaction():
