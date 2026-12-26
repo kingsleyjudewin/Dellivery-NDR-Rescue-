@@ -17,6 +17,7 @@ Discovery note: `docs/DISCOVERY.md`. Note to the client: `NOTE.md`.
 7. Each TMS write is saved first, sent with a stable key, then read back.
 8. A rate limiter keeps each TMS key under its limit, with places reserved for customers' writes.
 9. A worker in the same process retries writes, sends one reminder, hands silent cases to the desk and purges.
+   Every 20 minutes, even when idle, it reads new NDRs; known ids are held in memory so an empty read costs no database query.
 10. One instance. The desk takes over by changing the case owner; the agent then stays silent.
 
 Design documents: `docs/architecture/`. A walk through the code: `docs/WALKTHROUGH.md`. Demo: `docs/DEMO.md`.
@@ -39,6 +40,16 @@ Deploying at ₹0: `docs/DEPLOY.md`.
     uv run python docs/architecture/checks/check_schema.py <url of an empty database>
     uv run python scripts/eval_live.py [--url https://...]   # real model and sandbox
     uv run python scripts/eval_hard.py                        # real model
+
+GitHub Actions runs the offline tests on every push, with no secrets; the private sample file is not in the
+repository, so its tests are skipped there. `/healthz` shows the deployed commit.
+
+## How AI was used
+- **In the product:** one model call per message returns labels only (intent, day, slot, language). It writes no
+  replies and decides nothing.
+- **To build it:** an AI coding agent (Claude Code) wrote code, tests and documents and drove browser tests, under
+  my instructions; I decided scope, approved pushes and deployed. Reviews included an adversarial audit and one by
+  a separate agent session. A native speaker reviewed the Tamil.
 
 ## Results
 Each line is a separate run; do not add them up.
@@ -66,20 +77,39 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Worker contacting new failures after the fix (when two brands were set) | PASS: 50 new cases, those two brands only |
 | Two-browser run at 17:17 to 17:31, on the build of `c4bfd77`: booking, takeover, wrong pincode, discount then return, abuse, STOP, refresh and double click | Customer side: 14 steps passed, 1 failed (no desk contact details in the polite close). Screenshots `docs/evidence/e2e-*` |
 
+**26 December 2026, evening** (deployed `8715d0e`, spare sandbox keys, TMS read after each; at most 9 AI calls)
+| Test | Result |
+|---|---|
+| Booking, then "what time?" and "thanks" | PASS: one booking, one reply to "thanks", no question |
+| New address in another city, then a day | PASS: city read back and saved; one booking |
+| Address and "tomorrow evening" in one message | PASS: both done in order, each with its own yes |
+| Opt-out without the word STOP; "stop wasting my time" | PASS: opted out then silence; the second was not opted out |
+| Plain booking through the evaluation endpoint | PASS: in the TMS on the first read after the reply |
+| Returned shipment | PASS: nothing booked |
+| Desk "Check TMS again" on a normal case | PASS: refused, nothing changed |
+| Brand filter; inbox and case page on a desktop | PASS; phone width was checked on a local build only |
+
+Offline, without any model: 673 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
+Changes made after `8715d0e` (reading new NDRs while idle, last-24-hours order, commit id) are tested offline only.
+
 The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen
 showing an unanswered write, and an expired desk session.
 
 ## Limits
-- No WhatsApp or SMS. No delivery status from the TMS, so no delivery or RTO figures.
-- Free hosting sleeps: new NDRs wait until someone uses the app or the webhook calls.
-- Free model tiers: 15 requests a minute, frequent timeouts.
-- While the TMS is failing, a confirmation can take about 70 s to answer.
-- A write still unsent after 30 minutes goes to the desk; it is not retried after that.
+- **No real WhatsApp or SMS messages.** A web chat page only.
+- **A booked rescue is not a confirmed delivery.** The TMS reports no delivery, so there are no delivery or RTO figures.
+- **Some names and places can still reach the AI:** lower-case names ("give it to ramesh"), places with no clue word
+  ("at whitefield"), and Hindi or Tamil locality names (`docs/architecture/05_AGENT.md`).
+- **Hindi and Hinglish are not reviewed by a native speaker**, neither replies nor recognised words. Tamil was.
+- **"Release" for a stuck TMS change is tested offline only.**
+- Free AI: 15 requests a minute, 500 a day, frequent timeouts; a word list then handles simple replies.
+- Free hosting sleeps. New NDRs are read while idle only if a pinger keeps the server awake; contact also needs a
+  free place under 50 and a working TMS. Contact brings reminders, which wake the free database more often.
+- Silent cases go to the desk, so the queue grows by up to about 800 a day while the backlog lasts.
+- A city is proposed from the pincode only for 11 large cities; otherwise the customer is asked.
+- An unusual way of asking to stop can be missed. Reply STOP always works.
+- While the TMS is failing, a confirmation can take about 70 s. An unsent write goes to the desk after 30 minutes.
 - Signing out removes the browser's cookie; a copied cookie still works until it expires (12 hours).
-- An English address request can be answered in the NDR's language.
-- The desk contact given to angry customers is a name only (`DESK_CONTACT`), with no number or email.
-- The case page can show the earlier TMS status for up to a minute after a confirmed write.
-- Removing personal details before the model call is not complete (see `docs/architecture/05_AGENT.md`).
-- TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed to the customer later.
-- One shared desk password. One instance only. A native speaker reviewed the Tamil replies on 26 December 2026 and changed nothing. Hindi and Hinglish have not been reviewed by a native speaker, and neither have the words the app recognises by itself.
-- Failed writes were seen live once, during the outage of 26 December.
+- The desk contact given to angry customers is a name only (`DESK_CONTACT`).
+- TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed later.
+- One shared desk password. One instance only.

@@ -27,6 +27,12 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Phase 5 | 7 bookings in a burst still unsent at the last reply | The 50 s budget is shorter than the TMS's one-minute window | Budget 70 s; slowest reply 60 s | 97f128a |
 | Live test, 26 Dec | 50 silent cases handed to the desk stopped all new contact | Desk-owned cases counted towards `MAX_OPEN_CASES` | Only the agent's cases count | 734a242 |
 | Live test, 26 Dec | A saved booking could be sent after its date had passed | The worker resent saved writes without checking the date | An expired booking goes to the desk unsent | 26 Dec |
+| Audit, 26 Dec | A returned shipment could still be booked | The shipment status was not checked | Refused, and the desk told | 08da95f |
+| Audit, 26 Dec | A new address kept the old city | The city was never re-derived | Proposed from TMS or pincode, else asked, and read back | f722a0b, 89bcb29 |
+| Audit, 26 Dec | Ways of saying "stop" were missed | A short word list | Patterns in four languages; unclear ones asked once | e6c9423 |
+| Audit, 26 Dec | Names and places reached the model | Masking covered numbers and the full name only | Names masked; address-like text stays local (not complete) | bfbac5c |
+| Live, 26 Dec | One or two brands could hold every place | Oldest first, across all brands | Brand holding fewest goes first | 8715d0e |
+| 26 Dec | New NDRs waited until someone used the app | The idle worker did not read the TMS | Reads every 20 minutes | ab821e9 |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.

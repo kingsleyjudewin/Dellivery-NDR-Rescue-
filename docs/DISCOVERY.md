@@ -24,13 +24,14 @@ brand ₹150 to ₹200.
 ## Where the brief and reality pull apart
 | Said | Found | Decision |
 |---|---|---|
-| Reach every customer within 30 minutes | The free host sleeps; 30 calls a minute | Not claimed. Second attempts first, 50 cases with the agent at once |
+| Reach every customer within 30 minutes | The free host sleeps; 30 calls a minute; 50 cases at once | New NDRs read every 20 minutes. Met only with the pinger, a free place and a working TMS |
 | Success: fewer returns, more delivered re-attempts | The sandbox never reports "delivered" | Count "rescues booked" only |
 | The TMS "returns 500s sometimes. Retry." | On 26 Dec every write returned 500 from about 16:30 until between 16:52 and 17:01 IST | Save first, retry with the same key, never say "booked" early |
 | Poll; the webhook drops events | Confirmed by design | Poll; the webhook only wakes the worker |
 
 ## Assumptions still open
-- A web chat page stands in for WhatsApp or SMS.
+- A web chat page stands in for WhatsApp or SMS: **no real messages are sent**.
+- Some names and places can still reach the AI; masking is pattern matching.
 - The judge's and client's reply timeout is unknown; a confirmation can take about 70 s while the TMS is failing.
 - A native speaker reviewed the Tamil replies on 26 December 2026 and changed nothing. Hindi and Hinglish have not been reviewed by a native speaker, and neither have the words the app recognises by itself.
 
@@ -40,7 +41,10 @@ brand ₹150 to ₹200.
 3. Can the TMS report delivery? Without it the success targets cannot be measured.
 4. Which desk contact are angry customers given?
 
-## What the live test taught us (26 Dec 2026)
+## What the live test and review taught us (26 Dec 2026)
+- A returned shipment could still be booked, a second request in one message was lost, and several ways of saying
+  "stop" were missed. All fixed and, except where the README says otherwise, retested live.
+- A new address kept the old city. The city is now read back with the address.
 - Silent customers filled the 50-case limit and stopped all new contact. Fixed.
 - A saved booking could be sent after its date had passed. Fixed.
 - The sandbox write outage was a real test: nothing was claimed as booked, and four saved writes arrived once each.

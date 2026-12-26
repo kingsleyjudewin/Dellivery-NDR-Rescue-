@@ -1,54 +1,44 @@
-# Note to Ritu: NDR rescue pilot
+# Note to Ritu: NDR rescue pilot (26 December 2026)
 
-**A booked rescue is not a confirmed delivery.** The sandbox never showed a "delivered" status, so nothing here
-proves that a parcel reached anyone. I cannot yet measure your RTO or re-attempt targets.
+**A booked rescue is not a confirmed delivery.** The sandbox never reports "delivered", so nothing here shows that
+a parcel reached anyone, and I cannot yet measure your RTO or re-attempt targets.
 
 ## What works
-- The agent asks in English, Hindi, Hinglish or Tamil, repeats the date or address back, and writes only after a yes.
-- New slot, corrected address (pincode checked first), switch to online payment, return, STOP.
-- A booking is saved before it is sent and retried with the same key, so a lost answer does not book twice.
-- One reminder, then your desk. Your team sees every conversation, can take over, act and close.
+- Chat in English, Hindi, Hinglish or Tamil: new day, corrected address (city and pincode read back), online
+  payment, return, or stop. Nothing is written to the TMS without a yes.
+- All 10 brands; one brand cannot take every place. Failures from the last 24 hours go first (newest change,
+  tested offline only).
+- One reminder, then your desk. Your team sees each conversation, takes over, acts and closes.
 
-## Brands
-The live app contacts customers of **every brand** (10 in the sample). The agent holds at most 50 cases, and the
-brand holding the fewest is served first, so one brand cannot take them all. `PILOT_BRANDS` can narrow this; unset
-or empty means all. Cases handed to the desk no longer count towards the 50, so the desk queue can grow large.
-
-## What is not done
-- **No message reaches a phone.** Customers use a web chat link; there is no WhatsApp or SMS connection.
-- Free hosting: **new NDRs are not picked up while nobody is using the app**, so "within 30 minutes" is not met.
-- One shared desk password. A native speaker reviewed the Tamil replies on 26 December 2026 and changed nothing. Hindi and Hinglish have not been reviewed by a native speaker, and neither have the words the app recognises by itself.
-- The free AI service is often slow or unavailable; a word list then handles simple replies.
+## What does not work yet
+- **No real WhatsApp or SMS messages.** Customers use a web chat link; nothing reaches a phone.
+- **Some names and places can still reach the AI**, mainly lower-case names and Hindi or Tamil locality names.
+- Hindi and Hinglish wording is **not reviewed by a native speaker** (Tamil was, on 26 December).
+- Free AI and hosting: the AI is often slow (a word list then handles simple replies), and new failures are read
+  only while the free server is kept awake by a pinger.
+- "Release" (for a stuck TMS change) is **tested offline only**. One shared desk password.
 
 ## Where the brief and the call pull apart
-| Said | Also said | What I did |
+| Said | Also true | What I did |
 |---|---|---|
-| Reach every customer within 30 minutes | 473 of 2,000 sample failures fall between midnight and 6 AM | No quiet hours unless you set them |
-| Reach every customer | The TMS allows 30 calls a minute per key, and drops webhooks | Poll the TMS; share places between brands, second attempts first within that, at most 50 cases with the agent at once |
-| Success: fewer returns, more delivered re-attempts | The sandbox reports no delivery | Count "rescues booked" and call them that |
+| Reach every customer within 30 minutes | The agent holds 50 cases; the TMS allows 30 calls a minute | Within 30 minutes only when a place is free. Silent cases free places after 90 minutes, about 33 an hour |
+| Reach every customer | 473 of 2,000 sample failures fall between midnight and 6 AM | No quiet hours unless you set them |
+| Silent customers go to the desk | 2,000 failures and few replies | Followed; the queue grows fast and needs staff or a rule |
+| Fewer returns, more delivered re-attempts | No delivery report exists | Count "rescues booked", and call them that |
 
 ## Cost per rescued shipment: estimate ₹0.92
-From 30 test conversations (15 rescues booked) on my machine: 116 messages at ₹0.115 each before GST (Meta's
-India rate card) plus AI tokens at paid prices, ₹90 a dollar. Nothing was billed. Excludes GST, hosting (free
-now; about $13 a month if paid), and your desk's time. It is well under your ₹10.
+Assumptions: 30 test conversations on my machine, 15 rescues booked (a 50% rate that real customers will not match);
+116 messages at ₹0.115 each before GST (Meta's India rate card); AI tokens at paid prices; ₹90 a dollar. Excludes
+GST, hosting (free now, about $13 a month paid) and desk time. Nothing was billed. At a 5% rescue rate the same
+messages would cost about ten times more per rescue, near your ₹10 line.
 
-## Results from the live system, 26 December
-- Booking, address change, online payment, return and STOP each changed the TMS exactly once.
-- For 20 to 30 minutes the sandbox refused every write. Customers were not told anything was booked, and the four
-  saved changes arrived afterwards, once each.
-- Angry customers are told to contact "the Dellivery help desk", with no number or email. Please give us one.
-- The test found two faults, both fixed: silent customers had stopped all new contact, and an old booking could be
-  sent after its date.
-- The live screen showed ₹35 per rescue after 101 contacts and 1 booking. They were test contacts that nobody
-  answered, so it is not a usable cost figure.
-
-## You need to decide
-1. Which channel: WhatsApp (needs a business number and approved message templates) or SMS.
+## Decisions for you
+1. Channel: WhatsApp (business number and approved templates) or SMS.
 2. Quiet hours, against the 30-minute target.
-3. The desk contact that angry customers are given.
-4. Paid hosting, so new failures are contacted when nobody is watching.
+3. A real phone number or email for angry customers (today they get a name only).
+4. Paid hosting, a paid AI tier, and how much desk queue your team can carry.
 5. Whether your TMS can report delivery. Without it the targets cannot be measured.
 
 ## Next steps
-Connect one channel; pilot one brand; have native speakers check the wording; add personal desk logins; match
-rescues to delivery results for four weeks before claiming any change in returns.
+Connect one channel; pilot one brand; have native speakers check Hindi and Hinglish; give each operator a login;
+match rescues to delivery results for four weeks before claiming any change in returns.
