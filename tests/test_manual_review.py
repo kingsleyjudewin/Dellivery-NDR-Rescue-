@@ -119,3 +119,18 @@ def test_nothing_is_released_by_itself(empty_database):
         assert await w.rows("SELECT status FROM tms_writes") == [("manual_review",)]
 
     run(empty_database, scenario)
+
+
+def test_the_desk_is_told_to_review_not_to_wait(empty_database, monkeypatch):
+    with desk_world(empty_database, monkeypatch) as world:
+        case, _write = stuck(world, present=False)
+        world.say(case, "tomorrow morning")
+        world.say(case, "yes")
+        newest = str(world.rows("SELECT id FROM cases ORDER BY created_at DESC LIMIT 1")[0][0])
+        world.desk(newest, "takeover")
+        from datetime import datetime, timedelta
+        from app.agent.dates import IST, fit_date
+        now = datetime.now(IST)
+        day = fit_date(now.date() + timedelta(days=1), "morning", now).date
+        answer = world.desk(newest, "actions", {"action": "reattempt", "date": day.isoformat(), "slot": "morning"})
+        assert answer.status_code == 409 and "Check TMS again" in answer.json()["error"]["message"]

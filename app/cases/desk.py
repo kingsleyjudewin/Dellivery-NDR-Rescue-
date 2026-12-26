@@ -129,6 +129,9 @@ class Desk:
         except ReturnHeld:
             raise Refused(BEING_RETURNED) from None
         except (errors.UniqueViolation, Unsettled):
+            writes, _ = await store.history(self.pool, row["id"])
+            if any(w["status"] == "manual_review" for w in writes):
+                raise Refused("An earlier change needs review. Use Check TMS again, or release it.") from None
             raise Refused("An earlier booking is still unsettled. Wait for it to finish.") from None
         if write_id is None:
             raise Refused("Not allowed now: the case is closed or the customer opted out.")
