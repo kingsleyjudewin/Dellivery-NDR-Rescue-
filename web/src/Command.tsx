@@ -35,16 +35,16 @@ function Figure({ label, value, note, to }: { label: string; value: string; note
 
 function Figures({ m }: { m: Metrics }) {
   const closed = m.by_resolver.reduce((sum, g) => sum + g.contacted, 0);
-  const saving = `₹${(m.rescues_booked * 150).toLocaleString("en-IN")}–${(m.rescues_booked * 200).toLocaleString("en-IN")}`;
   return (
     <div className="card grid grid-cols-2 gap-px overflow-hidden bg-line md:grid-cols-3 xl:grid-cols-6">
       <Figure label="Failed deliveries" value={String(m.ndrs)} note="Orders in the queue" to="/desk?view=all" />
       <Figure label="Contacted" value={String(m.contacted)} note={`${m.replied} replied`} to="/desk?view=all" />
-      <Figure label="Closed" value={String(closed)} note="Contacted and finished" to="/desk?view=closed" />
+      <Figure label="Resolved" value={String(closed)} note="Contacted and finished" to="/desk?view=closed" />
       <Figure label="Rescues booked" value={String(m.rescues_booked)} note="Booked, not delivered" to="/desk?view=rescued" />
-      <Figure label="Rescue rate" value={rate({ rate: m.rescue_rate, rescues_booked: m.rescues_booked, contacted: m.contacted })}
+      <Figure label="Rescued %" value={rate({ rate: m.rescue_rate, rescues_booked: m.rescues_booked, contacted: m.contacted })}
         note={m.rescue_rate === null ? "A percentage from 30 contacted" : "Of contacted orders"} to="/desk/results" />
-      <Figure label="Possible RTO saving" value={m.rescues_booked ? saving : "₹0"} note="Only if all are delivered" to="/desk/results" />
+      <Figure label="Time to resolve" value={m.median_minutes_to_resolve === null ? "–" : `${m.median_minutes_to_resolve} min`}
+        note="Median, contact to outcome" to="/desk/results" />
     </div>
   );
 }

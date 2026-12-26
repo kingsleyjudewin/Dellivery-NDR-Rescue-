@@ -17,10 +17,11 @@ function facts(m: Metrics): [string, string][] {
   return [
     ["Failed deliveries", String(m.ndrs)], ["Contacted", String(m.contacted)], ["Replied", `${m.replied} of ${m.contacted}`],
     ["Rescues booked", String(m.rescues_booked)],
-    ["Rescue rate", rate({ rate: m.rescue_rate, rescues_booked: m.rescues_booked, contacted: m.contacted })],
+    ["Resolved", String(m.by_resolver.reduce((sum, g) => sum + g.contacted, 0))],
+    ["Rescued %", rate({ rate: m.rescue_rate, rescues_booked: m.rescues_booked, contacted: m.contacted })],
     ["Return requested", String(m.returns)], ["Opted out", String(m.opted_out)], ["Waiting for the desk", String(m.desk_queue)],
     ["Writes unanswered", String(m.unknown_writes)],
-    ["Median time to resolve", m.median_minutes_to_resolve === null ? "No closed case yet" : `${m.median_minutes_to_resolve} min`],
+    ["Time to resolve", m.median_minutes_to_resolve === null ? "No closed case yet" : `${m.median_minutes_to_resolve} min`],
     ["Cost per rescue (estimate)", m.cost_per_rescue_inr === null ? "No rescue yet" : `₹${m.cost_per_rescue_inr}`],
     ["Possible saving", `₹${(m.rescues_booked * 150).toLocaleString("en-IN")}–${(m.rescues_booked * 200).toLocaleString("en-IN")}`],
   ];

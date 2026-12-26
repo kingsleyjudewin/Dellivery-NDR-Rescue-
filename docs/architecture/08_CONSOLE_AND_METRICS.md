@@ -38,7 +38,7 @@ Window: NDRs with `attempted_at` in the chosen dates, IST. Eval traffic is exclu
 |---|---|---|
 | Contacted | Cases with a first message | NDRs |
 | Reply rate | Cases with a customer message | Contacted |
-| Rescue rate | Cases whose latest re-attempt, address or prepaid write is acknowledged or verified | Contacted |
+| Rescued % (rescue rate) | Cases whose latest re-attempt, address or prepaid write is acknowledged or verified | Contacted |
 | Delivered | Rescued shipments the TMS reports as delivered | Rescued. Hidden unless U6 is confirmed |
 | Return rate | Cases closed as rto | Contacted |
 | Time to resolve | Median of closed_at minus contacted_at | Closed cases, excluding superseded |
