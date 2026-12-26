@@ -7,11 +7,11 @@ passed in, so tests move the clock instead of waiting. Stage changes still go th
 import asyncio
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from psycopg.rows import dict_row
 
-from app.agent.dates import to_ist
+from app.agent.dates import fit_date, to_ist
 from app.agent.rules import Reply
 from app.cases import store
 from app.cases.service import Service
@@ -143,9 +143,13 @@ class Worker:
             "UPDATE tms_writes SET next_try_at=%s WHERE id IN (SELECT id FROM tms_writes w WHERE status IN"
             " ('pending','unknown','acknowledged') AND next_try_at <= %s AND NOT " + OVERTAKEN +
             " ORDER BY status='acknowledged', next_try_at LIMIT 5"  # unsent writes before read-backs
-            " FOR UPDATE SKIP LOCKED) RETURNING id, tenant_id, case_id, created_at",
+            " FOR UPDATE SKIP LOCKED) RETURNING id, tenant_id, case_id, created_at, action, status, body",
             (now + timedelta(seconds=120), now))
         for write in due:
+            if self._stale(write):  # never send it: the desk checks what the TMS holds
+                await self._rows("UPDATE tms_writes SET status='manual_review', updated_at=now() WHERE id=%s"
+                                 " AND status IN ('pending','unknown') RETURNING id", (write["id"],))
+                continue
             try:
                 tms = await self.background(write["tenant_id"])
                 await self.service.writer.run(tms, write["id"], time.monotonic() + JOB_SECONDS, read_back=True)
@@ -154,6 +158,13 @@ class Worker:
             if now - write["created_at"] >= GIVE_UP_AFTER:
                 await self._rows("UPDATE tms_writes SET status='manual_review', updated_at=now() WHERE id=%s"
                                  " AND status IN ('pending','unknown','acknowledged') RETURNING id", (write["id"],))
+
+    def _stale(self, write: dict) -> bool:
+        """An unsent booking whose date or slot can no longer be asked for, say after the free host slept."""
+        if write["action"] != "reattempt" or write["status"] == "acknowledged":
+            return False
+        day, slot = date.fromisoformat(write["body"]["date"]), write["body"]["slot"]
+        return fit_date(day, slot, self.service.now()).reason != "ok"
 
     async def settle_cases(self) -> None:
         """Cases still executing although their write has finished, for example after a crash."""

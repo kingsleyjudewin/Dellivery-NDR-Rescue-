@@ -8,7 +8,7 @@ from app.cases import store
 from app.config import Settings
 from app.worker import Worker
 from tests.gold import gold_rows
-from tests.service_world import world
+from tests.service_world import MONDAY, world
 
 BOOKED = "Booked. We will attempt delivery on Tuesday 22 December, evening."
 
@@ -188,6 +188,20 @@ def test_after_30_minutes_an_unsettled_write_goes_to_the_desk(empty_database):
         await worker.tick()
         assert await w.rows("SELECT status FROM tms_writes") == [("manual_review",)]
         assert await w.stage(case) == ("executing", "human", None)
+
+    run(empty_database, scenario)
+
+
+def test_a_booking_whose_date_has_passed_is_never_sent(empty_database):
+    async def scenario(w):
+        worker, clock = worker_for(w)  # the booking is for Tuesday 22 December, evening
+        case = await confirmed_but_not_sent(w)
+        clock.forward(days=1)  # as after a long sleep: the write is due
+        w.service.now = lambda: MONDAY + timedelta(days=30)  # and its date has passed
+        await worker.tick()
+        assert w.fake.booked() == 0
+        assert await w.rows("SELECT status, attempts FROM tms_writes") == [("manual_review", 0)]
+        assert (await w.stage(case))[1] == "human"
 
     run(empty_database, scenario)
 

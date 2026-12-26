@@ -25,6 +25,8 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Phase 5 | The hard test hung for an hour | Spent daily model quota: told to wait 16 hours, and the harness had no deadline | Every try has a deadline | 28286e6 |
 | Phase 5 | Backup model: "not my order, bring it tomorrow" ended in a return | Labelled as a denial | A return that names a time is asked again | 97f128a |
 | Phase 5 | 7 bookings in a burst still unsent at the last reply | The 50 s budget is shorter than the TMS's one-minute window | Budget 70 s; slowest reply 60 s | 97f128a |
+| Live test, 26 Dec | 50 silent cases handed to the desk stopped all new contact | Desk-owned cases counted towards `MAX_OPEN_CASES` | Only the agent's cases count | 734a242 |
+| Live test, 26 Dec | A saved booking could be sent after its date had passed | The worker resent saved writes without checking the date | An expired booking goes to the desk unsent | 26 Dec |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.
