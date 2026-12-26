@@ -115,7 +115,12 @@ paths:
                 required:
                 - ok
                 - worker_last_run
+                - commit
                 properties:
+                  commit:
+                    type: string
+                    nullable: true
+                    description: The deployed git commit, when the host sets RENDER_GIT_COMMIT
                   ok:
                     type: boolean
                   worker_last_run:

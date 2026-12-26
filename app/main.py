@@ -1,6 +1,7 @@
 """The web application: startup, shutdown, wiring and the health check."""
 import asyncio
 import hashlib
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import partial
@@ -141,7 +142,8 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
         except psycopg.Error:
             return error_response(503, "database_unavailable", "The database is not reachable.")
         worker = request.app.state.worker
-        return {"ok": True, "worker_last_run": worker and worker.last_run and worker.last_run.isoformat()}
+        return {"ok": True, "worker_last_run": worker and worker.last_run and worker.last_run.isoformat(),
+                "commit": os.environ.get("RENDER_GIT_COMMIT") or None}
 
     return app
 

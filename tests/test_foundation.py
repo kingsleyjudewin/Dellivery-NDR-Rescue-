@@ -56,9 +56,10 @@ def test_healthz_is_200_with_a_database_and_503_without(empty_database, monkeypa
     for name, value in SETTINGS.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("DATABASE_URL", empty_database)
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abc1234def")  # set by the host: which commit is live
     with TestClient(app) as client:
         response = client.get("/healthz")
-        assert (response.status_code, response.json()) == (200, {"ok": True, "worker_last_run": None})
+        assert (response.status_code, response.json()) == (200, {"ok": True, "worker_last_run": None, "commit": "abc1234def"})
         client.portal.call(app.state.pool.close)
         down = client.get("/healthz")
         assert down.status_code == 503 and down.json()["error"]["code"] == "database_unavailable"
