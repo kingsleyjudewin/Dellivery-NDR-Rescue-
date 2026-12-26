@@ -7,6 +7,7 @@ The system overview, one message's journey, the lost-response sequence and the d
 Colour shows who does the work.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TB
   k1(Customer):::cust ~~~ k5(Desk person):::desk
   k2(AI model):::ai ~~~ k6[(Database)]:::db
@@ -26,7 +27,7 @@ Read from the top; each arrow says who or what moves the case. These are all the
 "Ended" means STOP, abuse, a newer case or the desk closing it.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 70}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 70, "wrappingWidth": 260}}}%%
 flowchart TB
   new -->|opening sent| awaiting_customer
   awaiting_customer -->|details complete| awaiting_confirmation
@@ -58,6 +59,7 @@ A later request on a closed case starts a new, linked case. A follow-up for the 
 Read each row from the courier's reason to what the customer is asked. An unknown reason goes to the desk.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart LR
   r1(CUSTOMER_NOT_REACHABLE):::tms --> q1(Which day and time?):::code
   r2(FUTURE_DELIVERY_REQUESTED):::tms --> q1
@@ -72,16 +74,16 @@ flowchart LR
 The customer may ask for any change, whatever the reason: follow their answer downwards.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 18, "wrappingWidth": 160}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 18, "wrappingWidth": 260}}}%%
 flowchart TB
   A{What do they want?}:::code
-  A -- new day --> B(Day and time slot<br/><small>next 3 days, no Sunday</small>):::code
-  A -- new address --> C(Line, landmark, pincode<br/><small>TMS checks the pincode</small>):::code
+  A -- new day --> B(Day and time slot<br/>next 3 days, no Sunday):::code
+  A -- new address --> C(Line, landmark, pincode<br/>TMS checks the pincode):::code
   A -- pay or return --> E(No extra details):::code
   B --> Y{Yes, and still valid?}:::cust
   C --> Y
   E --> Y
-  Y -- yes --> T(TMS action<br/><small>reattempt, address, payment, return</small>):::tms
+  Y -- yes --> T(TMS action<br/>reattempt, address, payment, return):::tms
   A -- a person --> H(Desk takes the case):::desk
   B -- outside dates twice --> H
   C -- pincode refused twice --> H
@@ -99,8 +101,9 @@ reached. A shipment already being returned takes no other change.
 Read from the top: from the TMS to the customer, and to the desk if nobody answers.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TB
-  A(Read open failures<br/><small>every 20 minutes</small>):::tms --> B[(Save the new ones)]:::db
+  A(Read open failures<br/>every 20 minutes):::tms --> B[(Save the new ones)]:::db
   B --> C{Under 50 open?}:::code
   C -- no --> W(Wait for a place):::code
   C -- yes --> D{Failed within 24 hours?}:::code
@@ -128,7 +131,7 @@ may save a failure sooner. A late reply to a silent case brings it back to the a
 Read from `pending`; these are the statuses in `tms_writes`. A retry leaves a write `unknown`.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 70}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 70, "wrappingWidth": 260}}}%%
 flowchart TB
   pending -->|about to send| unknown
   unknown -->|accepted| acknowledged

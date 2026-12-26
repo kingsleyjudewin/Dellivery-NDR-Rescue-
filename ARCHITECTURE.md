@@ -7,6 +7,7 @@ Longer design notes are in `docs/architecture/`; this file describes the code as
 Colour shows who does the work, here and in [docs/architecture/DIAGRAMS.md](docs/architecture/DIAGRAMS.md).
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TB
   k1(Customer):::cust ~~~ k5(Desk person):::desk
   k2(AI model):::ai ~~~ k6[(Database)]:::db
@@ -25,7 +26,7 @@ flowchart TB
 Read from left to right: who calls the app, what runs inside it, and what it depends on.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 36, "wrappingWidth": 130}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 36, "wrappingWidth": 260}}}%%
 flowchart LR
   subgraph who[People and callers]
     C(Customer chat):::cust
@@ -34,10 +35,10 @@ flowchart LR
     P(cron-job.org):::code
   end
   subgraph app[FastAPI app on Render]
-    API(Web routes<br/><small>app/api</small>):::code
-    W(Timed worker<br/><small>app/worker.py</small>):::code
-    S(Cases and rules<br/><small>app/cases/service.py</small>):::code
-    WR(TMS writer<br/><small>app/tms/writer.py</small>):::code
+    API(Web routes<br/>app/api):::code
+    W(Timed worker<br/>app/worker.py):::code
+    S(Cases and rules<br/>app/cases/service.py):::code
+    WR(TMS writer<br/>app/tms/writer.py):::code
   end
   subgraph ai[Reads masked text]
     direction TB
@@ -52,7 +53,7 @@ flowchart LR
   P -- ping --> API
   API --> S
   W --> S
-  S -- masked text --> ai
+  S --> ai
   S --> DB
   S --> WR
   WR --> T
@@ -74,16 +75,17 @@ The TMS can also send a webhook. It has no signature, so it is only a hint: the 
 Read from the top: a message is checked for STOP and ownership before anything tries to understand it.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TB
   A(Customer message saved):::cust --> B{Says STOP?}:::code
   B -- yes --> X(Opt out, confirm once):::code
   B -- no --> C{Who has it?}:::code
   C -- operator or opted out --> Y(Agent stays silent):::desk
   C -- desk queue --> Z(Say once: team will help):::desk
-  C -- agent --> D(Privacy gate<br/><small>app/agent/privacy.py</small>):::code
+  C -- agent --> D(Privacy gate<br/>app/agent/privacy.py):::code
   D --> E{Needs AI?}:::code
-  E -- yes, masked --> F(AI labels the meaning<br/><small>Gemini, Groq, word list</small>):::ai
-  E -- no, read here --> G(Rules decide next step<br/><small>app/agent/rules.py</small>):::code
+  E -- yes, masked --> F(AI labels the meaning<br/>Gemini, Groq, word list):::ai
+  E -- no, read here --> G(Rules decide next step<br/>app/agent/rules.py):::code
   F --> G
   G --> H{Customer said yes?}:::code
   H -- no --> I(Ask or repeat back):::code
@@ -102,9 +104,10 @@ This carries on from a "yes" above: follow the TMS answer to see what the custom
 Before a booking, address or payment change is sent, the shipment is read: one being returned is not changed.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
 flowchart TB
   A(Customer said yes):::cust --> B[(Save the write first)]:::db
-  B --> C(Send with a fixed key<br/><small>app/tms/writer.py</small>):::tms
+  B --> C(Send with a fixed key<br/>app/tms/writer.py):::tms
   C --> D{TMS answer?}:::code
   D -- accepted --> E(Tell the customer):::code
   E --> F(Worker reads it back):::code
