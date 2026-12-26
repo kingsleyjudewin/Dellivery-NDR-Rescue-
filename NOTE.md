@@ -8,6 +8,7 @@ a parcel reached anyone, and I cannot yet measure your RTO or re-attempt targets
   payment, return, or stop. Nothing is written to the TMS without a yes.
 - All 10 brands; one brand cannot take every place. Failures from the last 24 hours go first (newest change,
   tested offline only).
+- With no desk page open, one new test failure was messaged after 7 minutes (26 December, one trial).
 - One reminder, then your desk. Your team sees each conversation, takes over, acts and closes.
 
 ## What does not work yet

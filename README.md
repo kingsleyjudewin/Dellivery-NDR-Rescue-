@@ -89,8 +89,19 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Desk "Check TMS again" on a normal case | PASS: refused, nothing changed |
 | Brand filter; inbox and case page on a desktop | PASS; phone width was checked on a local build only |
 
+**26 December 2026, night** (deployed `740ee6b`, confirmed by `/healthz`; spare sandbox key, TMS read after each; at most 4 AI calls)
+| Test | Result |
+|---|---|
+| Evaluation endpoints: booking with a follow-up question | PASS: one booking; the follow-up restated it |
+| Address change, online payment, return | PASS: one change each in the TMS, each only after a yes |
+| STOP, then another message | PASS: opted out, then silence |
+| Desk: take over, a customer message, hand back | PASS: the agent stayed silent while the desk held the case |
+| Repository, linked documents and pictures, signed out | PASS |
+| New failure with no desk page open and no calls from us (only the pinger) | PASS: created 22:25:00, messaged 22:32:09 IST, 7 minutes. One trial |
+
 Offline, without any model: 674 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
-Changes made after `8715d0e` (reading new NDRs while idle, last-24-hours order, the backlog limit, commit id) are tested offline only.
+Deployed code: commit `740ee6b`; later commits change documents only. Still tested offline only: the
+last-24-hours-first order, the limit of 10 places for older failures, and "Release".
 
 The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen
 showing an unanswered write, and an expired desk session.

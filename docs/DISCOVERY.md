@@ -24,7 +24,7 @@ brand ₹150 to ₹200.
 ## Where the brief and reality pull apart
 | Said | Found | Decision |
 |---|---|---|
-| Reach every customer within 30 minutes | The free host sleeps; 30 calls a minute; 50 cases at once | New NDRs read every 20 minutes. Met only with the pinger, a free place and a working TMS |
+| Reach every customer within 30 minutes | The free host sleeps; 30 calls a minute; 50 cases at once | New NDRs read every 20 minutes. Met only with the pinger, a free place and a working TMS. One live trial on 26 Dec: 7 minutes |
 | Success: fewer returns, more delivered re-attempts | The sandbox never reports "delivered" | Count "rescues booked" only |
 | The TMS "returns 500s sometimes. Retry." | On 26 Dec every write returned 500 from about 16:30 until between 16:52 and 17:01 IST | Save first, retry with the same key, never say "booked" early |
 | Poll; the webhook drops events | Confirmed by design | Poll; the webhook only wakes the worker |

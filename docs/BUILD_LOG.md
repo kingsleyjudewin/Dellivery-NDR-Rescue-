@@ -32,7 +32,7 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Audit, 26 Dec | Ways of saying "stop" were missed | A short word list | Patterns in four languages; unclear ones asked once | e6c9423 |
 | Audit, 26 Dec | Names and places reached the model | Masking covered numbers and the full name only | Names masked; address-like text stays local (not complete) | bfbac5c |
 | Live, 26 Dec | One or two brands could hold every place | Oldest first, across all brands | Brand holding fewest goes first | 8715d0e |
-| 26 Dec | New NDRs waited until someone used the app | The idle worker did not read the TMS | Reads every 20 minutes | ab821e9 |
+| 26 Dec | New NDRs waited until someone used the app | The idle worker did not read the TMS | Reads every 20 minutes; seen live, 7 minutes for one new NDR | ab821e9 |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.

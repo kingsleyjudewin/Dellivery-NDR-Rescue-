@@ -39,6 +39,7 @@ Then the customer says **"haan"** (yes):
 9. **What does a rescue cost?** An estimate of ₹0.92 on test data; see `NOTE.md` for what it includes.
 10. **What if nobody is using the app?** `app/worker.py` `unattended` reads the TMS every 20 minutes and touches the
     database only for a new NDR or a due timer. It needs a pinger, a free place under 50 and a working TMS.
+    Seen live once, on 26 December: a new NDR was messaged 7 minutes after it was created.
 11. **Would it scale to 2,000 NDRs?** Storage yes. The limits are 30 TMS calls a minute per key, the free model
     quota and a single instance.
 
