@@ -113,7 +113,9 @@ def patch_address(context: DecisionContext, parts: AddressParts) -> DecisionCont
         if context.draft.pincode and not parts.city:  # the city belonged to the old pincode
             draft = replace(draft, city=None)
     elif parts.city and check == "city_unknown":
-        check = "served"
+        check = "served"  # their answer to "which city?"
+    elif parts.city and parts.city != context.draft.city:
+        check = "unchecked"  # a different city, unasked: compare it with the pincode again
     return replace(context, draft=draft, address_check=check)
 
 

@@ -19,9 +19,12 @@ NAMES = {
     "Visakhapatnam": "visakhapatnam|vizag", "Warangal": "warangal",
 }
 ALIASES = {unicodedata.normalize("NFKC", alias): city for city, listed in NAMES.items() for alias in listed.split("|")}
-# India Post's sorting districts (the first three digits) for the large cities.
-AREAS = {"110": "Delhi", "226": "Lucknow", "302": "Jaipur", "400": "Mumbai", "411": "Pune", "500": "Hyderabad",
-         "560": "Bengaluru", "600": "Chennai", "641": "Coimbatore", "700": "Kolkata", "800": "Patna"}
+# Only the pincode ranges inside each large city itself. A three-digit sorting district is wider than its
+# city (400 also holds Thane and Navi Mumbai, 641 also Tiruppur), so outside these the customer is asked.
+RANGES = (("Delhi", 110001, 110097), ("Lucknow", 226001, 226031), ("Jaipur", 302001, 302039),
+          ("Mumbai", 400001, 400104), ("Pune", 411001, 411062), ("Hyderabad", 500001, 500100),
+          ("Bengaluru", 560001, 560110), ("Chennai", 600001, 600118), ("Coimbatore", 641001, 641049),
+          ("Kolkata", 700001, 700107), ("Patna", 800001, 800030))
 
 
 def known(text: str) -> str | None:
@@ -40,7 +43,13 @@ def trailing(part: str) -> tuple[str, str | None]:
     return part, None
 
 
+def in_range(pincode: str) -> str | None:
+    return next((city for city, low, high in RANGES if low <= int(pincode) <= high), None)
+
+
 def of(pincode: str, tms: str | None, named: str | None, old_pincode: str | None, old: str | None) -> str | None:
-    """None means the customer has to be asked: the old city is kept only within the same pincode area."""
-    same_area = old_pincode and old_pincode[:3] == pincode[:3]
-    return tms or named or AREAS.get(pincode[:3]) or (old if same_area else None)
+    """None means the customer has to be asked: nothing certain, or two sources that disagree."""
+    by_pincode = tms or in_range(pincode) or (old if old_pincode == pincode else None)
+    if named and by_pincode and (known(named) or named.casefold()) != (known(by_pincode) or by_pincode.casefold()):
+        return None  # never choose between them for the customer
+    return tms or named or by_pincode

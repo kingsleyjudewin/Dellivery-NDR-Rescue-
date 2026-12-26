@@ -1,6 +1,6 @@
 """A new address carries its own city, never the old one without saying so (audit C-3)."""
-from app.agent.replies import TEMPLATES
-from tests.service_world import label
+import pytest
+
 from tests.test_service import run
 
 ASK_CITY = "Which city is this pincode in?"
@@ -25,12 +25,44 @@ def test_a_pincode_in_another_city_is_read_back_with_that_city(empty_database):
     run(empty_database, scenario)
 
 
-def test_the_city_the_customer_names_is_used(empty_database):
+def test_a_named_city_that_fits_the_pincode_is_used(empty_database):
+    async def scenario(w):
+        case, asked = await moved(w, "House 12, Station Road, near Water Tank, Bangalore, 560038")
+        assert "Bengaluru, 560038" in asked[0]
+        await w.say(case, "yes")
+        assert await written(w) == "Bengaluru"
+
+    run(empty_database, scenario)
+
+
+def test_a_named_city_that_disagrees_with_the_pincode_is_asked_about(empty_database):
     async def scenario(w):
         case, asked = await moved(w, "House 12, Station Road, near Water Tank, Mysuru, 560038")
-        assert "Mysuru, 560038" in asked[0] and "Mysuru, Mysuru" not in asked[0]
+        assert asked == [ASK_CITY]
+        assert "Mysuru, 560038" in (await w.say(case, "Mysuru"))[0]  # their answer, read back
         await w.say(case, "yes")
         assert await written(w) == "Mysuru"
+
+    run(empty_database, scenario)
+
+
+def test_a_city_given_after_the_read_back_is_checked_again(empty_database):
+    async def scenario(w):
+        case, _ = await moved(w, "Flat 4B, MG Road, near Metro Station, 560038")
+        await w.say(case, "no")
+        assert await w.say(case, "Chennai") == [ASK_CITY]
+        assert not [c for c in w.fake.calls if c[0] == "POST"]
+
+    run(empty_database, scenario)
+
+
+@pytest.mark.parametrize("pincode", ["400601", "400706", "641601", "560300", "110500"])
+def test_a_pincode_outside_a_city_s_own_range_is_not_guessed(empty_database, monkeypatch, pincode):
+    monkeypatch.setattr("tests.fake_tms.SERVED", {"400013", pincode})
+
+    async def scenario(w):
+        _case, asked = await moved(w, f"Flat 4B, MG Road, near Metro Station, {pincode}")
+        assert asked == [ASK_CITY]
 
     run(empty_database, scenario)
 
