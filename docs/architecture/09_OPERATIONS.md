@@ -71,9 +71,11 @@ Total cost must be ₹0 (decision, 25 December 2026). This replaces the earlier 
 | Keep awake | A free pinger calling `GET /ping` every 10 minutes | ₹0 | `/ping` uses no database |
 | LLM | Gemini free tier, then Groq free tier if a key is set | ₹0 | 15 requests a minute for Gemini |
 
-So that the database can sleep, the worker polls only for 10 minutes after the last request (other than `/ping` and
-`/healthz`), then sleeps until the next reminder or write retry. The cost: **a new NDR is not contacted while nobody
-is using the app**, unless the webhook arrives. A paid always-on plan removes this.
+So that the database can sleep, the worker ticks only for 10 minutes after the last request (other than `/ping` and
+`/healthz`). After that it reads the TMS for new NDRs every 20 minutes, and uses the database only when one is new or a
+reminder or write retry is due. **A new NDR is contacted with nobody using the app only if** the pinger keeps the free
+host awake, a place is free under `MAX_OPEN_CASES`, and the TMS answers. Contacting brings reminders, which wake the
+database, so the free database allowance is not guaranteed to last.
 
 **LLM cost estimate:** 1,200 tokens in and 120 out is $0.00048, about ₹0.04 a message. Replace this with the figures in `llm_calls`.
 

@@ -81,7 +81,7 @@ Status becomes `unknown` **before** sending. If the process dies mid-request, th
 Each attempt, unknown, acknowledgement and verification is a new event with its own time. A late result adds an event and never edits an old one. The console shows "Requested 14:02, no answer 14:02, confirmed 14:03".
 
 ## Finding new NDRs
-1. The worker reads `GET /v1/ndr?status=open` page by page until `next_page` is null, then starts again after 5 minutes. A sweep of 2,000 takes 40 calls, about 3.5 minutes at 12 per minute. That fits the 30-minute target.
+1. The worker reads `GET /v1/ndr?status=open` page by page until `next_page` is null, and starts the next pass 20 minutes after it started the last, whether or not anyone is using the app. A sweep of 2,000 takes 40 calls, about 3.5 minutes at 12 per minute. Only NDRs not already known (ids held in memory) reach the database. A new one is contacted within 30 minutes if the host is awake, a place is free under the limit and the TMS answers.
 2. Page order is not documented. Rows can move between pages, so duplicates are ignored and a missed row is caught by the next sweep.
 3. The webhook has no documented signature. It is only a hint: take the AWB and fetch the NDR from the TMS.
-4. Second attempts are contacted first.
+4. Failures from the last 24 hours are contacted before older ones; within each, brands share places and second attempts go first.

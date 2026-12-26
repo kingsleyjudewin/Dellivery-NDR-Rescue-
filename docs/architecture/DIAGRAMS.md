@@ -107,7 +107,7 @@ sequenceDiagram
   participant D as Database
   H->>W: Hint with AWB, may be dropped
   W->>T: GET ndr by AWB
-  loop Every 5 minutes, page by page
+  loop Every 20 minutes, page by page, even when idle
     W->>T: GET open NDRs
     T-->>W: 50 rows and next_page
   end

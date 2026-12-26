@@ -314,7 +314,7 @@ def test_an_idle_worker_leaves_the_database_alone(empty_database, monkeypatch):
         await asyncio.sleep(0.3)
         first = len(used)
         await asyncio.sleep(0.3)
-        assert len(used) == first and worker.next_sweep is None  # one round, no sweep, then silence
+        assert len(used) == first and worker.next_sweep  # one round and one read of the TMS, then silence
         worker.touch()
         await asyncio.sleep(0.3)
         assert len(used) > first and worker.swept_once
