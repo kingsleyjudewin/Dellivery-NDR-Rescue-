@@ -93,10 +93,15 @@ async def confirmed(pool, case) -> dict:
 
 
 async def outcome_repeated(pool, case) -> bool:
-    """Has the outcome already been said again since the case closed?"""
+    """Has a "thanks" already been answered with the outcome since the case closed?
+
+    An answer to a question does not count: the thanks that follows it still gets its one reply.
+    """
     async with pool.connection() as conn:
-        return await _one(conn, "SELECT 1 AS x FROM messages WHERE case_id=%s AND sender='agent' AND created_at > %s"
-                                " AND (template LIKE 'done\\_%%' OR template='desk_contact')",
+        return await _one(conn, "SELECT 1 AS x FROM messages a JOIN messages q ON q.id = a.reply_to"
+                                " WHERE a.case_id=%s AND a.sender='agent' AND a.created_at > %s"
+                                " AND (a.template LIKE 'done\\_%%' OR a.template='desk_contact')"
+                                " AND q.understanding->>'intent' = 'acknowledge'",
                           (case["id"], case["closed_at"])) is not None
 
 

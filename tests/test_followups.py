@@ -73,3 +73,13 @@ def test_a_new_slot_is_repeated_then_replaces_the_booking(empty_database):
         assert await w.rows("SELECT count(*) FROM tms_writes WHERE replaced_at IS NULL AND status <> 'rejected'") == [(1,)]
 
     run(empty_database, scenario)
+
+
+def test_thanks_after_a_question_still_gets_its_one_reply(empty_database):
+    async def scenario(w):
+        case = await booked(w)
+        assert await w.say(case, "what time will it come?") == [BOOKED]
+        assert await w.say(case, "thanks") == [BOOKED]
+        assert await w.say(case, "ok") == []
+
+    run(empty_database, scenario)
