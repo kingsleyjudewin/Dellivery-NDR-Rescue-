@@ -123,8 +123,13 @@ class Service:
             await store.release(self.pool, first, token)
 
     async def _process(self, case, message_id, text, deadline) -> list[str]:
-        if await store.is_opted_out(self.pool, case) or (case["owner"] == "human" and case["stage"] != "closed"):
+        if await store.is_opted_out(self.pool, case):
             return []  # recorded; the agent stays silent
+        if case["owner"] == "human" and case["stage"] != "closed":
+            if case["handoff_reason"] == "no_reply" and await store.return_to_agent(self.pool, case):
+                case = await store.newest(self.pool, case["id"])
+            else:
+                return await self._waiting(case, message_id)
         prepared = await self._prepare(case, text)
         understanding, path = prepared.understanding, "rules"
         if understanding is None:
@@ -138,6 +143,14 @@ class Service:
             return await self.opt_out(case, message_id, deadline)
         case, decision, tms_failed = await self._decide(case, understanding, prepared.address, deadline)
         return await self._carry_out(case, message_id, decision, tms_failed, deadline)
+
+    async def _waiting(self, case, message_id) -> list[str]:
+        """At the desk: the customer hears once that the team will help. Nothing once an operator holds it."""
+        if case["operator"] is not None:
+            return []
+        messages = self.render(case, [Reply("to_desk")])
+        sent = await store.tell_once(self.pool, case, message_id, messages)
+        return [body for _, body in messages] if sent else []
 
     async def _ask_model(self, case, masked, deadline) -> tuple[Understanding, str]:
         """The model, then the second model if there is one, and only then the word-matching backup."""

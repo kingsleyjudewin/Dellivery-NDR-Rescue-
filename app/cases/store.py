@@ -432,6 +432,30 @@ async def hand_to_desk(pool, case: dict, reason: str) -> bool:
     return True
 
 
+async def return_to_agent(pool, case: dict) -> bool:
+    """A customer who was only silent has written: the agent takes the case back, unless someone holds it."""
+    async with pool.connection() as conn, conn.transaction():
+        result = await conn.execute(
+            "UPDATE cases SET owner='agent', handoff_reason=NULL, version=version+1,"
+            " next_action_at=now() + make_interval(mins => %s) WHERE id=%s AND owner='human' AND operator IS NULL"
+            " AND handoff_reason='no_reply' AND stage <> 'closed'", (REMINDER_MINUTES, case["id"]))
+        if result.rowcount:
+            await record(conn, case["id"], "returned_to_agent", {"why": "customer replied"})
+    return result.rowcount == 1
+
+
+async def tell_once(pool, case: dict, message_id: int, messages) -> bool:
+    """Send only if this case has not already told the customer that the team or the return will follow."""
+    async with pool.connection() as conn, conn.transaction():
+        row = await _one(conn, "SELECT operator FROM cases WHERE id=%s FOR UPDATE", (case["id"],))
+        if row["operator"] is not None or await _one(
+                conn, "SELECT 1 AS x FROM messages WHERE case_id=%s AND template IN ('to_desk','being_returned')",
+                (case["id"],)):
+            return False
+        await add_messages(conn, case["id"], messages, message_id)
+    return True
+
+
 # ---- the desk ----
 
 async def take_over(pool, case_id, operator: str) -> bool:
