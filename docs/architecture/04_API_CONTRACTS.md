@@ -42,7 +42,7 @@ Runs `handle_message`. A closed conversation's id keeps working: it is handled b
 | GET /healthz | Public | Database reachable, last worker run |
 | GET, POST /api/chat/{token} | Signed link | Customer chat page; same handler as eval |
 | POST /api/hooks/ndr/{secret} | Secret path | Hint only: reads the AWB, then fetches the NDR from the TMS |
-| POST /api/desk/login | Password | Sets a signed cookie holding the operator name |
+| POST /api/desk/login | Password | Sets a signed cookie holding the operator name. The reviewer password gives the name `reviewer`: it may only read, take over and hand back (403 otherwise), and sees no phone number or chat link |
 | GET /api/desk/cases, /cases/{id} | Cookie | List and detail |
 | POST /api/desk/cases/{id}/takeover | Cookie | 409 with the owner's name if already taken |
 | POST /api/desk/cases/{id}/messages | Cookie, owner | Manual reply; refused after opt-out |

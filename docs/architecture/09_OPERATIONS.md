@@ -80,7 +80,7 @@ database, so the free database allowance is not guaranteed to last.
 **LLM cost estimate:** 1,200 tokens in and 120 out is $0.00048, about ₹0.04 a message. Replace this with the figures in `llm_calls`.
 
 ### Settings
-`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `GROQ_API_KEY`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`, `PILOT_BRANDS`, `MAX_OPEN_CASES`, `QUIET_HOURS`. The app refuses to start if a secret the eval endpoints need is missing, or `TMS_API_KEY` while the worker is on. The desk and chat are off until `DESK_PASSWORD` and `COOKIE_SECRET` are both set.
+`DATABASE_URL`, `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `EVAL_ENDPOINTS_ENABLED`, `EVAL_BUDGET_SECONDS`, `GROQ_API_KEY`, `ENCRYPTION_KEY`, `PII_PEPPER`, `DESK_PASSWORD`, `REVIEWER_PASSWORD`, `COOKIE_SECRET`, `HOOK_SECRET`, `DESK_CONTACT`, `REMINDER_MINUTES`, `HANDOFF_MINUTES`, `WORKER_ENABLED`, `TMS_KEYS_DEDUPE`, `PILOT_BRANDS`, `MAX_OPEN_CASES`, `QUIET_HOURS`. The app refuses to start if a secret the eval endpoints need is missing, or `TMS_API_KEY` while the worker is on. The desk and chat are off until `DESK_PASSWORD` and `COOKIE_SECRET` are both set.
 
 | Setting | Default | Meaning |
 |---|---|---|

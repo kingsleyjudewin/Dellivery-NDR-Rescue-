@@ -132,7 +132,7 @@ function Recovery({ c }: { c: CaseDetail }) {
 function Shipment({ c }: { c: CaseDetail }) {
   const s = c.shipment;
   return (
-    <Card title="Shipment" aside={
+    <Card title="Shipment" aside={c.chat_path &&
       <a className="inline-flex items-center gap-1 font-medium text-graphite hover:text-ink" href={c.chat_path} target="_blank" rel="noreferrer">Customer chat<ArrowUpRight size={13} /></a>}>
       {(s.error || s.stale) && <p className="px-4 pt-3 text-warn">{s.error ?? "The TMS did not answer. This may be out of date."}</p>}
       <Facts items={[

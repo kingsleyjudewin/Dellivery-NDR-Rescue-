@@ -27,6 +27,8 @@ services:
       # The desk, the chat page and the background worker
       - key: TMS_API_KEY
         sync: false
+      - key: REVIEWER_PASSWORD
+        sync: false
       - key: DESK_PASSWORD
         sync: false
       - key: COOKIE_SECRET

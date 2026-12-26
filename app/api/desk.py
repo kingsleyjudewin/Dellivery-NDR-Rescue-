@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app import logs, metrics
 from app.api import links
+from app.agent.privacy import LONG_NUMBER
 from app.api.common import Refused, is_https, limit, read_body
 from app.cases import desk as desk_actions
 from app.cases import store
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/api/desk")
 
 COOKIE = "desk"
 VIEWS = ("needs_you", "waiting", "rescued", "closed")
+REVIEWER = "reviewer"  # its password is public: it may look, filter and take over, and hand its own cases back
 
 
 class Login(BaseModel):
@@ -55,12 +57,24 @@ def _settings(request: Request):
     return settings
 
 
+def _fingerprint(settings) -> str:
+    """Held in a reviewer's cookie, so changing or removing the password ends those sessions."""
+    return hmac.new(settings.cookie_secret.encode(), settings.reviewer_password.encode(), "sha256").hexdigest()
+
+
 def _operator(request: Request) -> str:
     settings = _settings(request)
-    name = links.read(settings.cookie_secret, "desk", request.cookies.get(COOKIE, ""))
-    if not name:
-        raise Refused(401, "not_signed_in", "Sign in to use the desk.")
-    return name
+    token = request.cookies.get(COOKIE, "")
+    if name := links.read(settings.cookie_secret, "desk", token):
+        return name
+    held = links.read(settings.cookie_secret, "reviewer", token)
+    if held and settings.reviewer_password and hmac.compare_digest(held, _fingerprint(settings)):
+        return REVIEWER
+    raise Refused(401, "not_signed_in", "Sign in to use the desk.")
+
+
+def _matches(given: str, password: str) -> bool:
+    return bool(password) and hmac.compare_digest(given.encode(), password.encode())
 
 
 @router.post("/login")
@@ -70,11 +84,17 @@ async def login(request: Request, response: Response):
     body = await read_body(request, Login)
     if not await request.app.state.failed_logins.turn():
         raise Refused(429, "rate_limited", "Too many failed sign-ins. Try again shortly.")
-    if not hmac.compare_digest(body.password.encode(), settings.desk_password.encode()):
+    if _matches(body.password, settings.desk_password):
+        kind, operator = "desk", body.operator.strip()
+        if operator.lower() == REVIEWER:
+            raise Refused(422, "invalid_request", "That name is kept for the reviewer login.")
+        value = operator
+    elif _matches(body.password, settings.reviewer_password):
+        kind, operator, value = "reviewer", REVIEWER, _fingerprint(settings)
+    else:
         raise Refused(401, "wrong_password", "Wrong password.")
     request.app.state.failed_logins.succeeded()
-    operator = body.operator.strip()
-    token = links.make(settings.cookie_secret, "desk", operator, int(time.time()) + links.DESK_HOURS * 3600)
+    token = links.make(settings.cookie_secret, kind, value, int(time.time()) + links.DESK_HOURS * 3600)
     response.set_cookie(COOKIE, token, max_age=links.DESK_HOURS * 3600, httponly=True, samesite="strict",
                         secure=is_https(request), path="/api/desk")
     return {"operator": operator}
@@ -162,7 +182,7 @@ def _write(write: dict) -> dict:
 
 @router.get("/cases/{case_id}")
 async def case(case_id: str, request: Request):
-    _operator(request)
+    who = _operator(request)
     state, settings = request.app.state, request.app.state.settings
     row = await _find(request, case_id)
     full = await store.newest(state.pool, row["id"])
@@ -172,7 +192,7 @@ async def case(case_id: str, request: Request):
     shipment = await state.desk.shipment(row["awb"]) | {
         "customer": pii.get("name"), "phone": pii.get("phone"), "city": full["city"], "item": full["item_name"],
         "cod_amount": None if full["cod_amount"] is None else float(full["cod_amount"])}
-    return _row(row) | {
+    detail = _row(row) | {
         "previous_case_id": row["previous_case_id"] and str(row["previous_case_id"]),
         "messages": [_message(m) for m in await store.conversation(state.pool, row["id"])],
         "writes": [_write(w) for w in writes],
@@ -182,11 +202,32 @@ async def case(case_id: str, request: Request):
         "opted_out": await store.is_opted_out(state.pool, full),
         "chat_path": "/c/" + links.make(settings.cookie_secret, "chat", str(row["id"])),
     }
+    return _for_reviewer(detail) if who == REVIEWER else detail
 
 
-async def _change(request: Request, case_id: str, model, change):
+def _no_numbers(value):
+    if isinstance(value, str):
+        return LONG_NUMBER.sub("[number]", value)
+    if isinstance(value, dict):
+        return {k: _no_numbers(v) for k, v in value.items()}
+    return [_no_numbers(v) for v in value] if isinstance(value, list) else value
+
+
+def _for_reviewer(detail: dict) -> dict:
+    """No phone number, wherever one was typed or held, and no chat link: it would let them write as the customer."""
+    free_text = {"messages": [m | {"text": _no_numbers(m["text"])} for m in detail["messages"]],
+                 "events": [e | {"detail": _no_numbers(e["detail"])} for e in detail["events"]],
+                 "draft": _no_numbers(detail["draft"])}
+    shipment = detail["shipment"]
+    safe = {k: _no_numbers(shipment[k]) for k in ("customer", "city", "item", "address") if k in shipment}
+    return detail | free_text | {"shipment": shipment | safe | {"phone": None}, "chat_path": ""}
+
+
+async def _change(request: Request, case_id: str, model, change, reviewer_may: bool = False):
     """Sign in, find, read the body, do it. A refusal from the desk rules is a 409."""
     operator = _operator(request)
+    if operator == REVIEWER and not reviewer_may:
+        raise Refused(403, "reviewer_limit", "The reviewer login can view, filter and take over only.")
     row = await _find(request, case_id)
     body = await read_body(request, model) if model else None
     try:
@@ -197,7 +238,7 @@ async def _change(request: Request, case_id: str, model, change):
 
 @router.post("/cases/{case_id}/takeover")
 async def takeover(case_id: str, request: Request):
-    await _change(request, case_id, None, lambda desk, row, who, _: desk.take_over(row, who))
+    await _change(request, case_id, None, lambda desk, row, who, _: desk.take_over(row, who), reviewer_may=True)
     return _row(await _find(request, case_id))
 
 
@@ -229,7 +270,7 @@ async def action(case_id: str, request: Request):
 
 @router.post("/cases/{case_id}/handback")
 async def handback(case_id: str, request: Request):
-    await _change(request, case_id, None, lambda desk, row, who, _: desk.hand_back(row, who))
+    await _change(request, case_id, None, lambda desk, row, who, _: desk.hand_back(row, who), reviewer_may=True)
     return _row(await _find(request, case_id))
 
 

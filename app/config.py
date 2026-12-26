@@ -33,6 +33,7 @@ class Settings:
     handoff_minutes: int = 90
     # The desk and the chat page: off unless both are set
     desk_password: str = ""
+    reviewer_password: str = ""  # a public, limited desk login; off when empty
     cookie_secret: str = ""
     hook_secret: str = ""  # the webhook is off without it
 
@@ -68,7 +69,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         max_open_cases=int(value("MAX_OPEN_CASES", "50")), backlog_max_cases=int(value("BACKLOG_MAX_CASES", "10")),
         quiet_hours=_hours(value("QUIET_HOURS")),
         reminder_minutes=int(value("REMINDER_MINUTES", "45")), handoff_minutes=int(value("HANDOFF_MINUTES", "90")),
-        desk_password=value("DESK_PASSWORD"), cookie_secret=value("COOKIE_SECRET"), hook_secret=value("HOOK_SECRET"),
+        desk_password=value("DESK_PASSWORD"), reviewer_password=value("REVIEWER_PASSWORD"), cookie_secret=value("COOKIE_SECRET"), hook_secret=value("HOOK_SECRET"),
         database_url=value("DATABASE_URL"), llm_api_key=value("LLM_API_KEY"),
         encryption_key=value("ENCRYPTION_KEY"), pii_pepper=value("PII_PEPPER"), desk_contact=value("DESK_CONTACT"),
         tms_base_url=value("TMS_BASE_URL", DEFAULT_TMS_URL), llm_model=value("LLM_MODEL", DEFAULT_MODEL), groq_api_key=value("GROQ_API_KEY"),
