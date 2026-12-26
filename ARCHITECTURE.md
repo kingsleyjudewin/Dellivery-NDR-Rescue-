@@ -49,7 +49,7 @@ Eight tables (`docs/architecture/schema.sql` is the source of truth).
 3. `agent/privacy` either reads it locally (yes, no, STOP, addresses) or masks it for the AI.
 4. The AI returns labels: intent, day, slot, language. It writes no reply. If Gemini fails, Groq; if that fails, a
    word list.
-5. `agent/rules` decides: ask, restate for a yes, write, hand to the desk or close. Dates are computed in code
+5. `agent/rules` decides (within the brand's tone, actions and languages in `config/brands.yaml`): ask, restate for a yes, write, hand to the desk or close. Dates are computed in code
    (today to 3 days ahead, never Sunday); a pincode is checked with the TMS before an address is confirmed.
 6. On a yes, `tms/writer` saves the write, sends it and reads the shipment back. Only then is the customer told.
 7. `cases/store` changes the stage and records the event.

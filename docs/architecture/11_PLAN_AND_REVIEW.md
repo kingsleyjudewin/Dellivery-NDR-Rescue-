@@ -43,8 +43,8 @@ Priority: P0 is steps 1 to 7. P1 is 8 and 10. P2 is 9 and 11. P3 is voice. Exclu
 | Evaluator | Address wording stored outside the repo | `replies.yaml` | All four languages checked |
 
 ## Gates
-As judged on 25 December, before the code existed, with what changed by 27 December.
-| Gate | 25 December | 27 December |
+As judged on 25 December, before the code existed, with what changed by 26 December.
+| Gate | 25 December | 26 December |
 |---|---|---|
 | 1 Requirement coverage | Pass for known requirements | The brief arrived on 26 December; see the root README |
 | 2 Domain correctness | Pass | Unchanged |

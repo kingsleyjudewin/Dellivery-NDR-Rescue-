@@ -3,9 +3,84 @@
 Recovers failed deliveries (NDRs) by chat, in English, Hindi, Hinglish and Tamil. A pilot on the TMS sandbox:
 it has a web chat page and sends nothing to phones. A booked rescue is not a confirmed delivery.
 
-**Live link:** <https://dellivery-rescue.onrender.com> (desk at `/desk`; a sleeping free server takes about a minute to wake)
+**Live link:** <https://dellivery-rescue.onrender.com> (a sleeping free server takes about a minute to wake)
 
-Discovery note: `docs/discovery.md`. Note to the client: `NOTE.md`.
+## Test login
+Desk console: <https://dellivery-rescue.onrender.com/desk>. Type any name, and the password `judge-dellivery-2026`.
+
+This reviewer login is meant to be public. It can view, filter, take over a case and hand it back. It cannot send
+messages, change or close a case, and it sees no phone numbers or customer chat links. Please hand back what you
+take over: the agent stays silent on a case while the desk holds it.
+
+## Try a conversation
+The two evaluation endpoints are open. Use a sandbox key of your own, so nothing is shared:
+
+    TMS=https://d2fx6o52qv8n2b.cloudfront.net
+    APP=https://dellivery-rescue.onrender.com
+    curl -X POST $TMS/v1/sandbox/tenants -H 'content-type: application/json' -d '{"name":"try"}'   # gives api_key
+    curl "$TMS/v1/ndr?status=open" -H "authorization: Bearer $KEY"                                # pick an awb
+    curl -X POST $APP/api/eval/conversations -H 'content-type: application/json' \
+         -d "{\"awb\":\"$AWB\",\"tms_api_key\":\"$KEY\"}"                                       # gives conversation_id
+    curl -X POST $APP/api/eval/conversations/$ID/messages -H 'content-type: application/json' \
+         -d '{"text":"kal shaam ko aa jao"}'
+
+## Feature status
+| Brief item | Status | Proof and limits |
+|---|---|---|
+| M1 Discovery note | Done | [docs/discovery.md](docs/discovery.md), two printed pages |
+| M2 TMS client: retries, backoff, rate limit, pagination, idempotent writes | Done | [app/tms](app/tms), [tests/test_writer.py](tests/test_writer.py) (100 lost responses, 100 bookings), [tests/test_tms_client.py](tests/test_tms_client.py) |
+| M3 Conversation per failure reason, in the customer's language | Done | [app/agent/rules.py](app/agent/rules.py), [live results](#results). Hindi and Hinglish wording not checked by a native speaker; the one reminder is tested offline only |
+| M4 Outcomes written to the TMS; timeline per shipment | Done | [tests/test_service.py](tests/test_service.py), [docs/EVAL_LIVE.md](docs/EVAL_LIVE.md) |
+| M5 Console: list, filters, conversation, takeover, metrics | Done | [web/src](web/src), [screenshot](docs/evidence/analytics-desktop.jpg) (taken before the measures were renamed) |
+| M6 PII masked in prompts and logs; no offers; STOP | Partly | [tests/test_private.py](tests/test_private.py), [tests/test_log_masking.py](tests/test_log_masking.py). Offers and STOP are done; masking works by patterns and can miss a name or place |
+| G1 Evaluation on the 300 samples, cost per rescue | Done | [docs/EVAL_AI.md](docs/EVAL_AI.md): action 100% of 274 on 25 December (not held out; not re-run since). Cost estimate ₹0.92, [NOTE.md](NOTE.md) |
+| G2 Per brand: tone, allowed actions, languages | Done | [config/brands.yaml](config/brands.yaml), [tests/test_brand_config.py](tests/test_brand_config.py). The 10 pilot brands keep everything. Limits the agent, not the desk. The second tone's Tamil line awaits review. Tested offline only |
+| Bonus: pincode serviceability check | Done | Seen live on 26 December |
+| Bonus: replies in Hindi and Tamil script | Done | Seen live on 26 December |
+| Bonus: outbound voice call | Not done | |
+
+Documents: [ARCHITECTURE.md](ARCHITECTURE.md), [note to the client](NOTE.md), [walkthrough](docs/WALKTHROUGH.md),
+[demo](docs/DEMO.md), [design notes](docs/architecture), [build log](docs/BUILD_LOG.md).
+
+## Set up from a clean copy
+Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 24.
+
+    git clone https://github.com/kingsleyjudewin/Dellivery-NDR-Rescue-.git && cd Dellivery-NDR-Rescue-
+    docker compose up -d --wait                       # PostgreSQL on port 5433
+    cp .env.example .env                              # then fill in the values below
+    (cd web && npm ci && npm run build)
+    uv run --env-file .env uvicorn app.main:app       # http://127.0.0.1:8000/desk
+
+`.env` must have `LLM_API_KEY` (a free Gemini key), `ENCRYPTION_KEY` (the command to make one is in the file),
+`PII_PEPPER` and `DESK_CONTACT`. For the desk console also set `TMS_API_KEY` (a sandbox key), `DESK_PASSWORD` and
+`COOKIE_SECRET`; `REVIEWER_PASSWORD` is optional. Set `EVAL_ENDPOINTS_ENABLED=true` for the evaluation endpoints.
+
+Demo data (writes to sandbox NDRs of its own tenant): `uv run python scripts/seed_demo.py`, then `--serve`.
+Deploying at ₹0: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Test
+    uv run pytest
+    uv run python docs/architecture/checks/check_docs.py
+    uv run python docs/architecture/checks/check_schema.py <url of an empty database>
+    uv run python scripts/eval_live.py [--url https://...]   # real model and sandbox
+    uv run python scripts/eval_hard.py                        # real model
+
+GitHub Actions runs the offline tests on every push, with no secrets; the private sample file is not in the
+repository, so its tests are skipped there. `/healthz` shows the deployed commit.
+
+## AI usage log
+**In the product:** Gemini `gemini-3.1-flash-lite`, then Groq if a key is set, labels each message (intent, day,
+slot, language). It writes no replies and decides nothing.
+
+**To build it:** Claude Code (Anthropic), a coding agent.
+| It did | I decided or checked | It got wrong |
+|---|---|---|
+| Architecture documents checked, then the code and tests | The scope, ₹0 cost, no voice | A returned shipment could still be booked; a new address kept the old city |
+| Ran the app, the browser checks and the live sandbox checks | Deployed on Render, typed the desk password, set the pinger | Fifty silent cases stopped all new contact; several ways of saying "stop" were missed |
+| Audited its own work adversarially and fixed the findings | Approved each push; set the desk contact and reviewer login | Design documents still said nothing was built; documents described the desk contact wrongly |
+| Wrote the documents | Had a native speaker review the Tamil replies | Claimed a review by a separate agent that had not happened (removed); a 4-digit pincode was saved as an address line; its new brand file was first left out of the Docker image |
+
+Each fault and its fix, with commit ids: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
 
 ## Architecture
 1. One Python app (FastAPI) serves the API, the desk console (React) and the customer chat page.
@@ -20,39 +95,13 @@ Discovery note: `docs/discovery.md`. Note to the client: `NOTE.md`.
    Every 20 minutes, even when idle, it reads new NDRs; known ids are held in memory so an empty read costs no database query.
 10. One instance. The desk takes over by changing the case owner; the agent then stays silent.
 
-Design documents: `docs/architecture/`. A walk through the code: `docs/WALKTHROUGH.md`. Demo: `docs/DEMO.md`.
-
-## Run
-Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 24.
-
-    docker compose up -d --wait
-    cp .env.example .env    # then fill in the empty values
-    (cd web && npm ci && npm run build)
-    uv run --env-file .env uvicorn app.main:app
-    # http://127.0.0.1:8000/desk   sign in with any name and DESK_PASSWORD
-
-Demo data (writes to sandbox NDRs of its own tenant): `uv run python scripts/seed_demo.py`, then `--serve`.
-Deploying at ₹0: `docs/DEPLOY.md`.
-
-## Test
-    uv run pytest
-    uv run python docs/architecture/checks/check_docs.py
-    uv run python docs/architecture/checks/check_schema.py <url of an empty database>
-    uv run python scripts/eval_live.py [--url https://...]   # real model and sandbox
-    uv run python scripts/eval_hard.py                        # real model
-
-GitHub Actions runs the offline tests on every push, with no secrets; the private sample file is not in the
-repository, so its tests are skipped there. `/healthz` shows the deployed commit.
-
-## How AI was used
-- **In the product:** one model call per message returns labels only (intent, day, slot, language). It writes no
-  replies and decides nothing.
-- **To build it:** an AI coding agent (Claude Code) wrote code, tests and documents and drove browser tests, under
-  my instructions; I decided scope, approved pushes and deployed. It was also asked to audit its own work
-  adversarially, and the findings were fixed. A native speaker reviewed the Tamil.
+Diagram, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Results
 Each line is a separate run; do not add them up.
+
+**26 December 2026, last changes** (offline only until the deployed checks): the reviewer login, log and prompt
+masking, the Sunday and short-pincode replies, the console's measure names and per-brand settings.
 
 **25 December 2026** (app run locally, live sandbox and model unless said)
 | Run | Result | Report |
@@ -99,8 +148,8 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Repository, linked documents and pictures, signed out | PASS |
 | New failure with no desk page open and no calls from us (only the pinger) | PASS: created 22:25:00, messaged 22:32:09 IST, 7 minutes. One trial |
 
-Offline, without any model: 674 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
-Deployed code: commit `740ee6b`; later commits change documents only. Still tested offline only: the
+Offline, without any model: 755 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
+The live results above are for the commits named with them; `/healthz` shows what is deployed now. Never seen live: the
 last-24-hours-first order, the limit of 10 places for older failures, and "Release".
 
 The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen
@@ -109,8 +158,8 @@ showing an unanswered write, and an expired desk session.
 ## Limits
 - **No real WhatsApp or SMS messages.** A web chat page only.
 - **A booked rescue is not a confirmed delivery.** The TMS reports no delivery, so there are no delivery or RTO figures.
-- **Some names and places can still reach the AI:** lower-case names ("give it to ramesh"), places with no clue word
-  ("at whitefield"), and Hindi or Tamil locality names (`docs/architecture/05_AGENT.md`).
+- **Some names and places can still reach the AI:** those with no clue word ("ramesh will take it") and some Hindi or
+  Tamil locality names. Masking works by patterns (`docs/architecture/05_AGENT.md`).
 - **Hindi and Hinglish are not reviewed by a native speaker**, neither replies nor recognised words. Tamil was.
 - **"Release" for a stuck TMS change is tested offline only.**
 - Free AI: 15 requests a minute, 500 a day, frequent timeouts; a word list then handles simple replies.
@@ -124,4 +173,4 @@ showing an unanswered write, and an expired desk session.
 - Signing out removes the browser's cookie; a copied cookie still works until it expires (12 hours).
 - Angry customers are given one contact, a public email set in `DESK_CONTACT`; no one is paged.
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed later.
-- One shared desk password. One instance only.
+- One shared desk password, and one public reviewer login. No per-person accounts. One instance only.

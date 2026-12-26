@@ -53,7 +53,9 @@ This lowers the risk of leakage. It does not remove it, and no document or demo 
   correction that way and booked the earlier slot.
 - A comma-separated address that also holds a cue word ("Sunrise Meadows, Old Mill, please come") reaches the LLM.
 - A landmark beside a day word, with no house line or pincode ("Kal Bhairav temple ke paas"), is read as not an address and reaches the LLM.
-- A customer's name or another person's name typed in free text is masked only if it is the stored name.
+- A name or place typed in free text is masked if it is stored for the customer, or follows a clue: an
+  introduction, "give it to", "at" or "in" after "I am" or "live", "ko de do", "mein aana", and Hindi and Tamil
+  forms such as "को दे दो" and "ரமேஷிடம் கொடுங்க" (26 December). With no clue, as in "ramesh will take it", it is sent.
 - A phone number written in words is not detected.
 - In address mode, a message with no digit and no address word goes to the LLM when it holds a cue. An address written that way, such as "behind the Sunday market" with no listed word, would be sent.
 - In address mode, a remark with no cue is treated as the address part asked for, or read as `unclear`.

@@ -2,7 +2,7 @@
 
 Single source of truth for building the product. Read this file first.
 
-**Status, 27 Dec 2026:** built and deployed: both evaluation endpoints, the TMS client and writer, the AI step, the worker, the desk console and the chat page. What is proven, offline and live, is in `10_TESTS_AND_TRACEABILITY.md`; a shorter picture of the code is `ARCHITECTURE.md` in the repository root.
+**Status, 26 Dec 2026:** built and deployed: both evaluation endpoints, the TMS client and writer, the AI step, the worker, the desk console and the chat page. What is proven, offline and live, is in `10_TESTS_AND_TRACEABILITY.md`; a shorter picture of the code is `ARCHITECTURE.md` in the repository root.
 
 ## The system in one paragraph
 A failed delivery arrives from the TMS. The agent messages the customer in their language, works out what they want, repeats it back with a real date or address, and waits for a yes. Code then writes one change to the TMS, confirms it, and only then tells the customer. The NDR desk can see everything and take over at any time.

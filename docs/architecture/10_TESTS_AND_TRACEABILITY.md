@@ -37,7 +37,7 @@ Separate boundary tests use their own clocks. Gold labels were spot-checked, not
 **Report:** action accuracy per language, slot and date accuracy, address field accuracy, wrong writes, wrong opt-outs and wrong handoffs. **A wrong write counts more than a missed one.** Proposed targets: 95% action accuracy per language on the hard set, no wrong writes and no missed opt-outs. With 15 messages per language, one error is 7 points, so report counts beside percentages.
 
 ## Traceability
-Status on 27 December 2026.
+Status on 26 December 2026.
 | Status | Meaning |
 |---|---|
 | LIVE | Built, tested offline, and seen on the deployed app against the sandbox |

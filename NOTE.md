@@ -13,7 +13,7 @@ a parcel reached anyone, and I cannot yet measure your RTO or re-attempt targets
 
 ## What does not work yet
 - **No real WhatsApp or SMS messages.** Customers use a web chat link; nothing reaches a phone.
-- **Some names and places can still reach the AI**, mainly lower-case names and Hindi or Tamil locality names.
+- **Some names and places can still reach the AI**, mainly ones with no clue word, and some Hindi or Tamil locality names.
 - Hindi and Hinglish wording is **not reviewed by a native speaker** (Tamil was, on 26 December).
 - Free AI and hosting: the AI is often slow (a word list then handles simple replies), and new failures are read
   only while the free server is kept awake by a pinger.
