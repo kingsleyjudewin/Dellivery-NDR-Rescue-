@@ -122,6 +122,6 @@ showing an unanswered write, and an expired desk session.
 - An unusual way of asking to stop can be missed. Reply STOP always works.
 - While the TMS is failing, a confirmation can take about 70 s. An unsent write goes to the desk after 30 minutes.
 - Signing out removes the browser's cookie; a copied cookie still works until it expires (12 hours).
-- The desk contact given to angry customers is a name only (`DESK_CONTACT`).
+- Angry customers are given one contact, a public email set in `DESK_CONTACT`; no one is paged.
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed later.
 - One shared desk password. One instance only.

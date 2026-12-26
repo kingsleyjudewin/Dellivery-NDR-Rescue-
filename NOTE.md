@@ -36,7 +36,7 @@ messages would cost about ten times more per rescue, near your ₹10 line.
 ## Decisions for you
 1. Channel: WhatsApp (business number and approved templates) or SMS.
 2. Quiet hours, against the 30-minute target.
-3. A real phone number or email for angry customers (today they get a name only).
+3. Which contact angry customers are given (today: a public email set for the pilot).
 4. Paid hosting, a paid AI tier, and how much desk queue your team can carry.
 5. Whether your TMS can report delivery. Without it the targets cannot be measured.
 
