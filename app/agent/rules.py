@@ -175,7 +175,30 @@ def _confirmed(context: DecisionContext) -> Decision:
 
 # ---- delivery day and slot ----
 
+def _remember(understanding: Understanding, context: DecisionContext) -> DecisionContext:
+    """Keep a day or slot given along with another change. It is confirmed after that change, on its own yes."""
+    day = wanted_date(understanding.day, context.now, understanding.day_of_month) if understanding.day != "none" else None
+    slot = {"none": None, "any": "morning"}.get(understanding.slot, understanding.slot)
+    draft = replace(context.draft, date=day or context.draft.date, slot=slot or context.draft.slot)
+    return replace(context, draft=draft)
+
+
+def _change_waiting(context: DecisionContext) -> bool:
+    """An address or payment change the customer asked for and has not yet settled."""
+    draft = context.draft
+    if draft.action == "prepaid":
+        return context.stage == "awaiting_confirmation"
+    if draft.action != "address" or not any(getattr(draft, name) for name in ADDRESS_FIELDS):
+        return False
+    return context.stage == "awaiting_confirmation" or bool(_missing_address_question(draft)) \
+        or context.address_check == "city_unknown"
+
+
 def _reschedule(understanding: Understanding, context: DecisionContext) -> Decision:
+    if _change_waiting(context):  # never drop it: remember the time and ask about the change again
+        context = _remember(understanding, context)
+        question, draft = _open_question(context)
+        return _result(context, question, draft=draft)
     new_day = understanding.day != "none"
     day = wanted_date(understanding.day, context.now, understanding.day_of_month) if new_day else None
     slot = {"none": context.draft.slot, "any": "morning"}.get(understanding.slot, understanding.slot)
@@ -206,6 +229,7 @@ def _offer(context: DecisionContext, draft: Draft, reason: str) -> Decision:
 # ---- address ----
 
 def _fix_address(understanding: Understanding, context: DecisionContext) -> Decision:
+    context = _remember(understanding, context)
     return _address(context, replace(context.draft, action="address"))
 
 
@@ -241,6 +265,7 @@ def _address_question(draft: Draft) -> Reply:
 # ---- other requests ----
 
 def _pay_online(understanding: Understanding, context: DecisionContext) -> Decision:
+    context = _remember(understanding, context)
     draft = replace(context.draft, action="prepaid")
     return _result(context, "confirm_prepaid", draft=draft, stage="awaiting_confirmation")
 

@@ -94,8 +94,10 @@ class Service:
             action = write["action"]
             params = {"date": date.fromisoformat(write["body"]["date"]), "slot": write["body"]["slot"]} \
                 if action == "reattempt" else {}
-            said = [Reply(DONE[action], params), *await self._next_step(case, action, deadline_in(10))]
-            await self._finish(case, None, said, case["draft"], stage="closed", outcome=action)
+            wanted = case["draft"]
+            draft = Draft(action=action, slot=wanted.get("slot"),
+                          date=date.fromisoformat(wanted["date"]) if wanted.get("date") else None)
+            await self._changed(case, None, Reply(DONE[action], params), draft, wanted, deadline_in(10))
         else:
             reason = "write_rejected" if write and write["status"] == "rejected" else "write_review"
             await self._finish(case, None, [Reply("to_desk")], case["draft"], stage="executing", handoff=reason)
@@ -272,8 +274,7 @@ class Service:
         result = await self.writer.run(await self.tms_for(case["tenant_id"]), write_id, deadline)
         if result.status in ("acknowledged", "verified"):
             done = Reply(DONE[action], {"date": draft.date, "slot": draft.slot} if action == "reattempt" else {})
-            said = [done, *await self._next_step(case, action, deadline)]
-            return await self._finish(case, message_id, said, saved, stage="closed", outcome=action)
+            return await self._changed(case, message_id, done, draft, saved, deadline)
         if result.error == RETURNED:
             return await self._being_returned(case, message_id, saved)
         if result.status in ("pending", "unknown"):
@@ -287,6 +288,25 @@ class Service:
             return await self._finish(case, message_id, [reply], saved, stage="awaiting_customer")
         reason = "write_rejected" if result.status == "rejected" else "write_review"
         return await self._finish(case, message_id, [Reply("to_desk")], saved, stage="executing", handoff=reason)
+
+    async def _changed(self, case, message_id, done, draft, saved, deadline) -> list[str]:
+        """The TMS accepted the change: say so, then ask for whatever comes next."""
+        action = draft.action
+        asked_for_time = action in ("address", "prepaid") and bool(draft.date or draft.slot)
+        said = [done] if asked_for_time else [done, *await self._next_step(case, action, deadline)]
+        sent = await self._finish(case, message_id, said, saved, stage="closed", outcome=action)
+        if not sent or not asked_for_time or await store.return_held(self.pool, case["tenant_id"], case["awb"]):
+            return sent
+        return sent + await self._offer_remembered(case, message_id, draft)
+
+    async def _offer_remembered(self, case, message_id, wanted: Draft) -> list[str]:
+        """The time asked for with the change, on a linked case: it is booked only on its own yes."""
+        linked = await store.open_linked(self.pool, await store.newest(self.pool, case["id"]))
+        context = replace(await self._context(linked),
+                          draft=Draft(action="reattempt", date=wanted.date, slot=wanted.slot))
+        decision = decide(Understanding(intent="reschedule", day="none", day_of_month=None, slot="none",
+                                        question="none", language="unknown", abusive=False), context)
+        return await self._carry_out(linked, message_id, decision, False, 0)
 
     async def _next_step(self, case, action, deadline) -> list[Reply]:
         """After an address or payment change, ask which day if no delivery is booked.

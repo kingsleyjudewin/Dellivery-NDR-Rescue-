@@ -76,6 +76,7 @@ class AddressParts:
     pincode: str | None = None
     bad_pincode: bool = False  # a pincode was given, but it is not 6 digits
     city: str | None = None    # only if the customer named one
+    timing: str = ""           # parts set aside as being about when, not where
 
     @property
     def missing(self) -> tuple[str, ...]:
@@ -129,7 +130,7 @@ TIME_WORDS = ["am", "pm", "oclock", "baje", "बजे", "மணிக்கு"
 def parse_address(text: str) -> AddressParts:
     text = PHONE.sub(" ", normalise(text))
     text, pincode, bad_pincode = _take_pincode(text)
-    line_parts, landmark, city = [], None, None
+    line_parts, landmark, city, timing = [], None, None, []
     for segment in SPLIT.split(text):
         segment = _clean(segment)
         if named := cities.known(segment):
@@ -141,8 +142,10 @@ def parse_address(text: str) -> AddressParts:
         city = named or city
         if line and not _is_chatter(line):
             line_parts.append(line)
+        elif line and not PIN_WORDS.fullmatch(line):
+            timing.append(line)
     line1 = ", ".join(line_parts)
-    return AddressParts(line1 if _is_house_line(line_parts) else None, landmark, pincode, bad_pincode, city)
+    return AddressParts(line1 if _is_house_line(line_parts) else None, landmark, pincode, bad_pincode, city, " ".join(timing))
 
 
 def has_address_signal(text: str) -> bool:

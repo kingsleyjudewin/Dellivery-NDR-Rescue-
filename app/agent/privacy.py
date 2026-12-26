@@ -125,8 +125,11 @@ def _read_locally(text: str, case: Case) -> Prepared:
     whole_text_answers = case.asked in ("line1", "landmark") and not (parts.pincode or parts.bad_pincode or parts.landmark)
     if whole_text_answers and (day, slot) == ("none", "none"):
         return _field_answer(text, case.asked)
-    if parts.found:
-        return _local(text, "fix_address", address=parts)
+    if parts.found:  # an address, and perhaps a time in the same message: keep both
+        when = _day_and_slot(parts.timing)
+        if when == ("none", "none") and _day_and_slot(text)[0] != "none":
+            when = _day_and_slot(text)
+        return _local(text, "fix_address", *when, address=parts)
     if (day, slot) != ("none", "none"):
         return _local(text, "reschedule", day=day, slot=slot)
     if has_phrase(text, phrases("address_words")):
