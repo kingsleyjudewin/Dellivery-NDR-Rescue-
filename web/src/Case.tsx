@@ -49,7 +49,9 @@ export function Case({ id }: { id: string }) {
           <Recovery c={c} />
           <Shipment c={c} />
           <Writes c={c} change={change} />
-          {mine && c.stage !== "closed" && !c.opted_out && <Actions change={change} />}
+          {mine && c.stage !== "closed" && !c.opted_out && (c.limit
+            ? <Card title="Act for the customer"><p className="label px-4 py-3">{c.limit}</p></Card>
+            : <Actions change={change} />)}
         </aside>
       </div>
       <Toast text={toast} onDone={clear} />
@@ -175,7 +177,9 @@ function Writes({ c, change }: { c: CaseDetail; change: Change }) {
               <Status value={WRITE_STATUS[w.status] ?? [w.status, "grey"]} />
               <span className="label">{w.attempts} {w.attempts === 1 ? "try" : "tries"}</span>
             </span>
-            {w.status === "manual_review" && <Review id={w.id} change={change} />}
+            {w.status === "manual_review" && (c.limit
+              ? <span className="label">Check TMS again and Release · {c.limit}</span>
+              : <Review id={w.id} change={change} />)}
           </li>
         ))}
       </ul>
@@ -252,7 +256,7 @@ function Controls({ c, mine, change }: { c: CaseDetail; mine: boolean; change: C
           {mine && !closed && (
             <>
               <button className="btn" disabled={change.isPending || c.opted_out} onClick={() => change.mutate({ verb: "handback" })}>Hand back to agent</button>
-              <button className="btn" onClick={() => setClosing(true)}>Close case</button>
+              <button className="btn" disabled={!!c.limit} title={c.limit} onClick={() => setClosing(true)}>Close case</button>
             </>
           )}
         </div>
@@ -262,10 +266,12 @@ function Controls({ c, mine, change }: { c: CaseDetail; mine: boolean; change: C
           event.preventDefault();
           change.mutate({ verb: "messages", body: { text } }, { onSuccess: () => setText("") });
         }}>
-          <input className="field" aria-label="Reply to the customer" placeholder="Reply to the customer" value={text} maxLength={2000} disabled={!mine} onChange={(e) => setText(e.target.value)} />
-          <button className="btn-main" disabled={!mine || !text.trim() || change.isPending}>Send</button>
+          <input className="field" aria-label="Reply to the customer" placeholder="Reply to the customer" value={text} maxLength={2000} disabled={!mine || !!c.limit} onChange={(e) => setText(e.target.value)} />
+          <button className="btn-main" disabled={!mine || !!c.limit || !text.trim() || change.isPending}>Send</button>
         </form>
       )}
+      {c.limit && mine && !closed && <p className="label">{c.opted_out ? "Close case" : "Close case and Send"} · {c.limit}</p>}
+      {c.limit && takenByOther && !closed && !c.opted_out && <p className="label">Send · {c.limit}</p>}
       <Confirm open={closing} title="Close this case?" confirm="Close case" disabled={!note.trim()} onClose={() => setClosing(false)} onConfirm={() => {
         setClosing(false);
         change.mutate({ verb: "close", body: { note } });

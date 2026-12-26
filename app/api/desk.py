@@ -2,6 +2,7 @@
 import base64
 import hmac
 import json
+import re
 import time
 from datetime import date, datetime
 from typing import Literal
@@ -11,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app import logs, metrics
 from app.api import links
-from app.agent.privacy import LONG_NUMBER
+from app.agent.privacy import hide_numbers
 from app.api.common import Refused, is_https, limit, read_body
 from app.cases import desk as desk_actions
 from app.cases import store
@@ -21,6 +22,7 @@ router = APIRouter(prefix="/api/desk")
 COOKIE = "desk"
 VIEWS = ("needs_you", "waiting", "rescued", "closed")
 REVIEWER = "reviewer"  # its password is public: it may look, filter and take over, and hand its own cases back
+REVIEWER_LIMIT = "Review login: off. It can view, filter, take over and hand back."
 
 
 class Login(BaseModel):
@@ -58,8 +60,7 @@ def _settings(request: Request):
 
 
 def _fingerprint(settings) -> str:
-    """Held in a reviewer's cookie, so changing or removing the password ends those sessions."""
-    return hmac.new(settings.cookie_secret.encode(), settings.reviewer_password.encode(), "sha256").hexdigest()
+    return links.fingerprint(settings.cookie_secret, settings.reviewer_password)
 
 
 def _operator(request: Request) -> str:
@@ -202,25 +203,31 @@ async def case(case_id: str, request: Request):
         "opted_out": await store.is_opted_out(state.pool, full),
         "chat_path": "/c/" + links.make(settings.cookie_secret, "chat", str(row["id"])),
     }
-    return _for_reviewer(detail) if who == REVIEWER else detail
+    return _for_reviewer(detail, settings, str(row["id"])) if who == REVIEWER else detail
+
+
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")  # a booked day, which the number mask would otherwise take
 
 
 def _no_numbers(value):
     if isinstance(value, str):
-        return LONG_NUMBER.sub("[number]", value)
+        return value if ISO_DATE.fullmatch(value) else hide_numbers(value)
     if isinstance(value, dict):
         return {k: _no_numbers(v) for k, v in value.items()}
     return [_no_numbers(v) for v in value] if isinstance(value, list) else value
 
 
-def _for_reviewer(detail: dict) -> dict:
-    """No phone number, wherever one was typed or held, and no chat link: it would let them write as the customer."""
+def _for_reviewer(detail: dict, settings, case_id: str) -> dict:
+    """No phone number, wherever one was typed or held. Its chat link opens a page that hides them too."""
     free_text = {"messages": [m | {"text": _no_numbers(m["text"])} for m in detail["messages"]],
                  "events": [e | {"detail": _no_numbers(e["detail"])} for e in detail["events"]],
                  "draft": _no_numbers(detail["draft"])}
     shipment = detail["shipment"]
     safe = {k: _no_numbers(shipment[k]) for k in ("customer", "city", "item", "address") if k in shipment}
-    return detail | free_text | {"shipment": shipment | safe | {"phone": None}, "chat_path": ""}
+    token = links.make(settings.cookie_secret, "review_chat", f"{_fingerprint(settings)}:{case_id}",
+                       int(time.time()) + links.DESK_HOURS * 3600)
+    return detail | free_text | {"shipment": shipment | safe | {"phone": None}, "chat_path": "/c/" + token,
+                                 "limit": REVIEWER_LIMIT}
 
 
 async def _change(request: Request, case_id: str, model, change, reviewer_may: bool = False):

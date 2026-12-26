@@ -21,6 +21,11 @@ def test_a_sunday_without_a_slot_is_refused_at_once_with_the_next_day(day):
         assert "4" in replies.render("sunday_ask_slot", language, got.replies[0].params)
 
 
+def test_the_tamil_sunday_reply_is_the_reviewed_wording():
+    assert replies.render("sunday_ask_slot", "ta", {"date": date(2027, 1, 4)}) == (
+        "ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அடுத்த டெலிவரி நாள் திங்கள் 4 ஜனவரி. காலை, மதியம் அல்லது மாலை?")
+
+
 def test_an_ordinary_day_without_a_slot_asks_only_for_the_slot():
     assert names(decide(said("reschedule", day="in_3_days"), case(now=SATURDAY))) == ["ask_slot"]
 

@@ -50,11 +50,12 @@ bad_pincode:
   hi: "उस पिनकोड में 6 अंक नहीं हैं।"
   hinglish: "Us pincode mein 6 digits nahi hain."
   ta: "அந்த பின்கோடில் 6 இலக்கங்கள் இல்லை."
+# Tamil of sunday_ask_slot, bad_pincode and opening_apologetic reviewed on 27 Dec 2026.
 sunday_ask_slot:
   en: "We don't deliver on Sundays. The next day is {date}: morning, afternoon or evening?"
   hi: "रविवार को डिलीवरी नहीं होती। अगला दिन {date} है: सुबह, दोपहर या शाम?"
   hinglish: "Sunday ko delivery nahi hoti. Agla din {date} hai: subah, dopahar ya shaam?"
-  ta: "ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அடுத்த நாள் {date}. காலை, மதியம் அல்லது மாலை?"
+  ta: "ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அடுத்த டெலிவரி நாள் {date}. காலை, மதியம் அல்லது மாலை?"
 pincode_not_served:
   en: "We don't deliver to {pincode}. Is there another pincode for this address?"
   hi: "हम {pincode} पर डिलीवरी नहीं करते। क्या इस पते का कोई और पिनकोड है?"

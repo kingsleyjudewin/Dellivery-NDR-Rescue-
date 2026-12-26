@@ -42,7 +42,7 @@ Runs `handle_message`. A closed conversation's id keeps working: it is handled b
 | GET /healthz | Public | Database reachable, last worker run |
 | GET, POST /api/chat/{token} | Signed link | Customer chat page; same handler as eval |
 | POST /api/hooks/ndr/{secret} | Secret path | Hint only: reads the AWB, then fetches the NDR from the TMS |
-| POST /api/desk/login | Password | Sets a signed cookie holding the operator name. The reviewer password gives the name `reviewer`: it may only read, take over and hand back (403 otherwise), and sees no phone number or chat link |
+| POST /api/desk/login | Password | Sets a signed cookie holding the operator name. The reviewer password gives the name `reviewer`: it may only read, take over and hand back (403 otherwise), and sees no phone number. Its chat link hides phone numbers, lasts 12 hours and ends when that password changes |
 | GET /api/desk/cases, /cases/{id} | Cookie | List and detail |
 | POST /api/desk/cases/{id}/takeover | Cookie | 409 with the owner's name if already taken |
 | POST /api/desk/cases/{id}/messages | Cookie, owner | Manual reply; refused after opt-out |
@@ -51,6 +51,6 @@ Runs `handle_message`. A closed conversation's id keeps working: it is handled b
 | POST /api/desk/cases/{id}/close | Cookie, owner | Closes with a note |
 | GET /api/desk/metrics | Cookie | Metrics in 08 |
 
-The case detail also returns `opted_out` and `chat_path`, the customer's signed chat link. The desk shows only the desk tenant's cases. Login is limited to 10 tries a minute per address.
+The case detail also returns `opted_out` and `chat_path`, the customer's signed chat link. For the reviewer it also returns `limit`, the reason the console shows beside the controls that are off. The desk shows only the desk tenant's cases. Login is limited to 10 tries a minute per address.
 
 Errors are `{"error": {"code", "message", "request_id"}}`. They never contain a key, phone number, address or stack trace. There is no version prefix: the console ships with the API, and the evaluation paths are fixed.

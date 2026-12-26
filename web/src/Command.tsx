@@ -93,9 +93,9 @@ export function Command() {
       </PageHead>
       <Notice query={summary} />
       {m && (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Figures m={m} />
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
             <Card title="Needs you" aside={<More view="needs_you" />}>
               <Notice query={needs} />
               {needs.data && <CaseList rows={needs.data.cases.slice(0, 6)} empty="Nothing needs you right now." />}
@@ -111,7 +111,7 @@ export function Command() {
             ) : <Empty title="No order in these seven days has been contacted yet." />}
             <p className="label border-t border-line px-4 py-2">Counted by the day the delivery failed.</p>
           </Card>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card title="By failure reason" aside={<Legend />}>
               {m.by_reason.length ? <div className="py-1"><Bars groups={m.by_reason} name={(k) => REASONS[k] ?? words(k)} /></div> : <Empty title="No data yet." />}
             </Card>

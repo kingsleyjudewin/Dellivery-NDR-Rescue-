@@ -12,6 +12,7 @@ export type CaseDetail = Row & {
   previous_case_id: string | null; messages: Message[]; writes: Write[];
   events: { type: string; actor: string; detail: Record<string, unknown> | null; at: string }[];
   draft: Record<string, string>; opted_out: boolean; chat_path: string;
+  limit?: string; // why this login may not send, change or close; absent for the desk
   shipment: {
     status?: string; next_attempt?: { date?: string; slot?: string } | null; customer?: string; phone?: string;
     city?: string; item?: string; cod_amount?: number | null; stale?: boolean; error?: string;

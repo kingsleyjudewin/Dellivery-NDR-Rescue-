@@ -1,8 +1,10 @@
 """The reviewer login: a public password that can view, filter and take over, and never sees a phone number."""
 import re
+from pathlib import Path
 
 import pytest
 
+from app.api import links
 from tests.desk_world import PASSWORD, desk_world
 
 REVIEW = "reviewer-password-for-tests"
@@ -34,7 +36,7 @@ def test_the_reviewer_login_is_off_without_a_password(empty_database, monkeypatc
         assert w.login("Judge", "").status_code == 422
 
 
-def test_the_reviewer_sees_no_phone_number_and_no_chat_link(world):
+def test_the_reviewer_sees_no_phone_number(world):
     case = world.start()
     world.say(case, "my number is 98765 43210, come tomorrow")
     world.login()
@@ -43,9 +45,80 @@ def test_the_reviewer_sees_no_phone_number_and_no_chat_link(world):
     review(world)
     response = world.client.get(f"/api/desk/cases/{case}")
     seen = response.json()
-    assert seen["shipment"]["phone"] is None and seen["chat_path"] == ""
+    assert seen["shipment"]["phone"] is None and seen["limit"] and "limit" not in full
     assert "98765" not in response.text and full["shipment"]["phone"] not in response.text
     assert not any(PHONE.search(m["text"]) for m in seen["messages"])
+
+
+def test_the_reviewer_still_sees_the_date_the_customer_asked_for(world):
+    case = world.start()
+    world.say(case, "tomorrow evening")
+    review(world)
+    draft = world.client.get(f"/api/desk/cases/{case}").json()["draft"]
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", draft["date"]), draft
+
+
+def chat_link(world, case) -> str:
+    review(world)
+    path = world.client.get(f"/api/desk/cases/{case}").json()["chat_path"]
+    world.client.cookies.clear()  # the chat page needs the link only
+    return "/api/chat/" + path.removeprefix("/c/")
+
+
+def test_the_reviewers_chat_link_opens_and_hides_phone_numbers(world):
+    case = world.start()
+    world.say(case, "my number is 98765 43210, come tomorrow")
+    url = chat_link(world, case)
+    opened = world.client.get(url)
+    assert opened.status_code == 200 and "[number]" in opened.text and not PHONE.search(
+        " ".join(m["text"] for m in opened.json()["messages"]))
+    sent = world.client.post(url, json={"text": "call 9876543210, tomorrow evening", "client_id": "one"})
+    assert sent.status_code == 200 and sent.json()["messages"], sent.text
+    assert "9876543210" not in sent.text and "9876543210" not in world.client.get(url).text
+
+
+def test_the_operators_chat_link_shows_what_was_typed(world):
+    case = world.start()
+    world.say(case, "my number is 98765 43210")
+    world.login()
+    path = world.client.get(f"/api/desk/cases/{case}").json()["chat_path"]
+    assert "98765 43210" in world.client.get("/api/chat/" + path.removeprefix("/c/")).text
+
+
+@pytest.mark.parametrize("new", ["another-password", ""])
+def test_changing_or_removing_the_password_ends_reviewer_chat_links(world, new):
+    url = chat_link(world, world.start())
+    settings = world.client.app.state.settings
+    world.client.app.state.settings = type(settings)(**{**settings.__dict__, "reviewer_password": new})
+    assert world.client.get(url).status_code == 404
+
+
+def test_a_reviewers_chat_link_expires_and_cannot_be_made_into_a_full_one(world):
+    case = world.start()
+    url = chat_link(world, case)
+    secret = world.client.app.state.settings.cookie_secret
+    token = url.removeprefix("/api/chat/")
+    assert links.read(secret, "chat", token) is None
+    held = links.read(secret, "review_chat", token)
+    old = links.make(secret, "review_chat", held, 1)
+    assert world.client.get(f"/api/chat/{old}").status_code == 404
+
+
+def test_the_reviewer_still_sees_cost_per_rescue(world):
+    review(world)
+    assert "cost_per_rescue_inr" in world.client.get("/api/desk/metrics").json()
+    page = (Path(__file__).parents[1] / "web" / "src" / "Results.tsx").read_text()
+    assert "Cost per rescue" in page
+
+
+def test_the_console_turns_off_each_control_the_server_refuses():
+    page = (Path(__file__).parents[1] / "web" / "src" / "Case.tsx").read_text()
+    for control in ('(c.limit\n            ? <Card title="Act for the customer">',       # actions
+                    '(c.limit\n              ? <span className="label">Check TMS again',  # check and release
+                    'disabled={!!c.limit} title={c.limit} onClick={() => setClosing(true)}',  # close
+                    'disabled={!mine || !!c.limit} onChange',                              # reply box
+                    'disabled={!mine || !!c.limit || !text.trim()'):                       # send
+        assert control in page, control
 
 
 def test_the_reviewer_takes_over_and_the_timeline_says_reviewer(world):

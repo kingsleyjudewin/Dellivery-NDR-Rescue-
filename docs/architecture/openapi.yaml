@@ -1023,6 +1023,11 @@ components:
             type: object
           shipment:
             type: object
+          chat_path:
+            type: string
+          limit:
+            type: string
+            description: Reviewer login only. Why it may not send, change or close.
     Group:
       type: object
       required:

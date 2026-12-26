@@ -22,6 +22,11 @@ HANDLE = re.compile(r"\S+@\S+")  # email addresses and UPI ids
 DIGIT_RUN = re.compile(r"\d{4,}")
 
 
+def hide_numbers(text: str) -> str:
+    """For the reviewer login: anything long enough to be a phone number."""
+    return LONG_NUMBER.sub("[number]", text)
+
+
 @dataclass(frozen=True)
 class Case:
     """What the gate needs to know about the conversation."""

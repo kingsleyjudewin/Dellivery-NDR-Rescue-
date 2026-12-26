@@ -8,9 +8,17 @@ it has a web chat page and sends nothing to phones. A booked rescue is not a con
 ## Test login
 Desk console: <https://dellivery-rescue.onrender.com/desk>. Type any name, and the password `judge-dellivery-2026`.
 
-This reviewer login is meant to be public. It can view, filter, take over a case and hand it back. It cannot send
-messages, change or close a case, and it sees no phone numbers or customer chat links. Please hand back what you
-take over: the agent stays silent on a case while the desk holds it.
+This reviewer login is meant to be public. It can view, filter, take over a case, hand it back and open the
+customer's chat. From the desk it cannot send messages, change or close a case. It sees no phone numbers, and the
+chat page it opens hides them too.
+
+### Play the customer and the desk
+1. **Desk window:** sign in, open **Shipments**, then the **Waiting** tab, and open a case whose reason is
+   "Not reachable". On the Shipment card, open **Customer chat** and put that tab in a second window beside the first.
+2. **Customer window:** send `tomorrow evening`, then `yes` when asked. Within a few seconds the desk window shows
+   both messages, what was read from them, and the booking under **TMS write-back**.
+3. **Desk window:** click **Take over**, then send anything in the customer window: the agent stays silent. Click
+   **Hand back to agent** and send again: it answers. Please hand back what you take over.
 
 ## Try a conversation
 The two evaluation endpoints are open. Use a sandbox key of your own, so nothing is shared:
@@ -34,7 +42,7 @@ The two evaluation endpoints are open. Use a sandbox key of your own, so nothing
 | M5 Console: list, filters, conversation, takeover, metrics | Done | [web/src](web/src), [screenshot](docs/evidence/analytics-desktop.jpg) (taken before the measures were renamed) |
 | M6 PII masked in prompts and logs; no offers; STOP | Partly | [tests/test_private.py](tests/test_private.py), [tests/test_log_masking.py](tests/test_log_masking.py). Offers and STOP are done; masking works by patterns and can miss a name or place |
 | G1 Evaluation on the 300 samples, cost per rescue | Done | [docs/EVAL_AI.md](docs/EVAL_AI.md): action 100% of 274 on 25 December (not held out; not re-run since). Cost estimate ₹0.92, [NOTE.md](NOTE.md) |
-| G2 Per brand: tone, allowed actions, languages | Done | [config/brands.yaml](config/brands.yaml), [tests/test_brand_config.py](tests/test_brand_config.py). The 10 pilot brands keep everything. Limits the agent, not the desk. The second tone's Tamil line awaits review. Tested offline only |
+| G2 Per brand: tone, allowed actions, languages | Done | [config/brands.yaml](config/brands.yaml), [tests/test_brand_config.py](tests/test_brand_config.py). The 10 pilot brands keep everything. Limits the agent, not the desk. The second tone's Tamil line was reviewed on 27 December. Tested offline only |
 | Bonus: pincode serviceability check | Done | Seen live on 26 December |
 | Bonus: replies in Hindi and Tamil script | Done | Seen live on 26 December |
 | Bonus: outbound voice call | Not done | |
@@ -103,6 +111,9 @@ Each line is a separate run; do not add them up.
 **26 December 2026, last changes** (offline only until the deployed checks): the reviewer login, log and prompt
 masking, the Sunday and short-pincode replies, the console's measure names and per-brand settings.
 
+**27 December 2026** (offline tests and a local build in Chrome at 1440 and 390 px, fake TMS and AI): the
+reviewer's chat link, the controls turned off for the reviewer, and the reviewed Tamil Sunday line.
+
 **25 December 2026** (app run locally, live sandbox and model unless said)
 | Run | Result | Report |
 |---|---|---|
@@ -148,7 +159,7 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Repository, linked documents and pictures, signed out | PASS |
 | New failure with no desk page open and no calls from us (only the pinger) | PASS: created 22:25:00, messaged 22:32:09 IST, 7 minutes. One trial |
 
-Offline, without any model: 755 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
+Offline, without any model: 764 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
 The live results above are for the commits named with them; `/healthz` shows what is deployed now. Never seen live: the
 last-24-hours-first order, the limit of 10 places for older failures, and "Release".
 
@@ -160,7 +171,8 @@ showing an unanswered write, and an expired desk session.
 - **A booked rescue is not a confirmed delivery.** The TMS reports no delivery, so there are no delivery or RTO figures.
 - **Some names and places can still reach the AI:** those with no clue word ("ramesh will take it") and some Hindi or
   Tamil locality names. Masking works by patterns (`docs/architecture/05_AGENT.md`).
-- **Hindi and Hinglish are not reviewed by a native speaker**, neither replies nor recognised words. Tamil was.
+- **Hindi and Hinglish are not reviewed by a native speaker**, neither replies nor recognised words. Tamil was,
+  on 26 and 27 December.
 - **"Release" for a stuck TMS change is tested offline only.**
 - Free AI: 15 requests a minute, 500 a day, frequent timeouts; a word list then handles simple replies.
 - Free hosting sleeps. New NDRs are read while idle only if a pinger keeps the server awake; contact also needs a
@@ -174,3 +186,5 @@ showing an unanswered write, and an expired desk session.
 - Angry customers are given one contact, a public email set in `DESK_CONTACT`; no one is paged.
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed later.
 - One shared desk password, and one public reviewer login. No per-person accounts. One instance only.
+- Anyone using the public reviewer login can open a case's chat and write as that customer, which can change
+  that sandbox shipment. The link lasts 12 hours.

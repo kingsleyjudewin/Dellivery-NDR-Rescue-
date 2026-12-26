@@ -1,7 +1,11 @@
 """The customer's chat page: a signed link to one conversation, using the same handler as evaluation."""
+import hmac
+from collections.abc import Callable
+
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from app.agent.privacy import hide_numbers
 from app.api import links
 from app.api.common import Refused, limit, read_body
 from app.cases import store
@@ -15,25 +19,40 @@ class Send(BaseModel):
     client_id: str = Field(min_length=1, max_length=64)
 
 
-async def _case_id(request: Request, token: str) -> str:
+def _reviewers(settings, token: str) -> str | None:
+    """The case of a reviewer's link, while the reviewer password is still the one it was made with."""
+    held = links.read(settings.cookie_secret, "review_chat", token)
+    if not held or not settings.reviewer_password:
+        return None
+    fingerprint, _, case_id = held.partition(":")
+    current = links.fingerprint(settings.cookie_secret, settings.reviewer_password)
+    return case_id if hmac.compare_digest(fingerprint, current) else None
+
+
+async def _open(request: Request, token: str) -> tuple[str, Callable[[str], str]]:
+    """The case, and how its text is shown: a reviewer's link hides phone numbers."""
     settings = request.app.state.settings
     await limit(request, request.app.state.chatters)
-    case_id = settings.cookie_secret and links.read(settings.cookie_secret, "chat", token)
+    case_id, shown = None, str
+    if settings.cookie_secret:
+        case_id = links.read(settings.cookie_secret, "chat", token)
+        if not case_id:
+            case_id, shown = _reviewers(settings, token), hide_numbers
     if not case_id or await store.newest(request.app.state.pool, case_id) is None:
         raise Refused(404, "invalid_link", "This link is not valid.")
-    return case_id
+    return case_id, shown
 
 
 @router.get("/{token}")
 async def read(token: str, request: Request):
-    case_id = await _case_id(request, token)
+    case_id, shown = await _open(request, token)
     messages = await store.conversation(request.app.state.pool, case_id)
-    return {"messages": [{"sender": m["sender"], "text": m["body"], "at": m["created_at"].isoformat()} for m in messages]}
+    return {"messages": [{"sender": m["sender"], "text": shown(m["body"]), "at": m["created_at"].isoformat()} for m in messages]}
 
 
 @router.post("/{token}")
 async def send(token: str, request: Request):
-    case_id = await _case_id(request, token)
+    case_id, shown = await _open(request, token)
     body = await read_body(request, Send)
     if not body.text.strip():
         raise Refused(422, "invalid_request", "The message is empty.")
@@ -43,4 +62,4 @@ async def send(token: str, request: Request):
                                                    body.client_id)
     except NotFound:
         raise Refused(404, "invalid_link", "This link is not valid.") from None
-    return {"messages": [{"text": text} for text in texts]}
+    return {"messages": [{"text": shown(text)} for text in texts]}

@@ -36,6 +36,8 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Review, 26 Dec | A Sunday without a slot got only "morning, afternoon or evening?" | The Sunday reason was given only with a slot | Said at once, with the next day; one test's expectation changed | 17862f8 |
 | Review, 26 Dec | A 4 or 8 digit pincode was saved as the house line or landmark | Only 5 to 7 digits counted as a pincode | Refused and named; two tests now expect the extra sentence | 17862f8 |
 | Review, 26 Dec | "give it to ramesh" and "at whitefield" reached the AI | Clue words were followed only before capitals | Masked after the clue in any case and three scripts | 6931af5 |
+| Review, 27 Dec | The reviewer saw "Date: [number]" on a booked case | The phone-number mask also matched 2026-12-28 | A plain date is left as it is; test added | |
+| Review, 27 Dec | The Command Center was wider than a 390 px screen | Grid columns grew to fit their longest line | Columns may shrink; checked in Chrome | |
 | 26 Dec | The Docker image left out the new brand file | `.dockerignore` allows named paths only | Added; found by building the image before the push | 5470bc7 |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
