@@ -37,6 +37,3 @@ services:
         value: "true"
       - key: MAX_OPEN_CASES
         value: "50"
-      # Pilot setting: the worker contacts these brands only. Remove it to cover every brand.
-      - key: PILOT_BRANDS
-        value: "The Souled Store,Bombay Shaving Co"

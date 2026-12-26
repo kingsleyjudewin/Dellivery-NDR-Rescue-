@@ -213,6 +213,16 @@ export function Shell({ title, crumb, children }: { title: string; crumb?: React
   );
 }
 
+export function BrandSelect({ value, onChange, className = "" }: { value: string; onChange: (brand: string) => void; className?: string }) {
+  const found = useQuery({ queryKey: ["brands"], queryFn: () => api<{ brands: string[] }>("/api/desk/brands"), refetchInterval: 60000 });
+  return (
+    <select className={`field ${className}`} aria-label="Brand" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">All brands</option>
+      {found.data?.brands.map((brand) => <option key={brand} value={brand}>{brand}</option>)}
+    </select>
+  );
+}
+
 export function PageHead({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">

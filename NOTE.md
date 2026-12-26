@@ -9,10 +9,10 @@ proves that a parcel reached anyone. I cannot yet measure your RTO or re-attempt
 - A booking is saved before it is sent and retried with the same key, so a lost answer does not book twice.
 - One reminder, then your desk. Your team sees every conversation, can take over, act and close.
 
-## Pilot setting: two brands
-The live app contacts customers of **The Souled Store and Bombay Shaving Co** only (`PILOT_BRANDS`), so your desk
-queue stays usable. Cases handed to the desk no longer count towards the 50 the agent holds, so the queue can grow.
-Removing the setting covers every brand. The evaluation endpoints accept any brand either way.
+## Brands
+The live app contacts customers of **every brand** (10 in the sample). The agent holds at most 50 cases, and the
+brand holding the fewest is served first, so one brand cannot take them all. `PILOT_BRANDS` can narrow this; unset
+or empty means all. Cases handed to the desk no longer count towards the 50, so the desk queue can grow large.
 
 ## What is not done
 - **No message reaches a phone.** Customers use a web chat link; there is no WhatsApp or SMS connection.
@@ -24,7 +24,7 @@ Removing the setting covers every brand. The evaluation endpoints accept any bra
 | Said | Also said | What I did |
 |---|---|---|
 | Reach every customer within 30 minutes | 473 of 2,000 sample failures fall between midnight and 6 AM | No quiet hours unless you set them |
-| Reach every customer | The TMS allows 30 calls a minute per key, and drops webhooks | Poll the TMS; contact second attempts first, at most 50 cases with the agent at once |
+| Reach every customer | The TMS allows 30 calls a minute per key, and drops webhooks | Poll the TMS; share places between brands, second attempts first within that, at most 50 cases with the agent at once |
 | Success: fewer returns, more delivered re-attempts | The sandbox reports no delivery | Count "rescues booked" and call them that |
 
 ## Cost per rescued shipment: estimate ₹0.92

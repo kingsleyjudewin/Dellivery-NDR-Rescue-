@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, query, type Group, type Metrics } from "./api";
 import { Bars, Legend, rate } from "./charts";
 import { LANGUAGES, REASONS, words } from "./labels";
-import { Card, Empty, Notice, PageHead, Shell } from "./ui";
+import { BrandSelect, Card, Empty, Notice, PageHead, Shell } from "./ui";
 
 function Breakdown({ title, groups, name }: { title: string; groups: Group[]; name: (key: string) => string }) {
   return (
@@ -37,7 +37,7 @@ export function Results() {
       <div className="mb-4 grid grid-cols-2 gap-2 md:w-fit md:grid-cols-[auto_auto_14rem]">
         <label className="label flex items-center gap-2">From<input className="field" type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} /></label>
         <label className="label flex items-center gap-2">To<input className="field" type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} /></label>
-        <input className="field max-md:col-span-2" placeholder="Brand" aria-label="Brand" value={filters.brand} onChange={(e) => set("brand", e.target.value)} />
+        <BrandSelect className="max-md:col-span-2" value={filters.brand} onChange={(brand) => set("brand", brand)} />
       </div>
       <Notice query={found} />
       {m && (

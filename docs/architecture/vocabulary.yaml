@@ -202,7 +202,7 @@ ask_where:
   hinglish: ["kis address", "kaunsa address", "konsa address", "kis pate", "kahan deliver"]
   ta: ["எந்த முகவரி", "எந்த விலாசம்", "endha address", "entha address", "enga deliver"]
 
-# 26 Dec 2026, audit fixes. Tamil awaits the reviewer; Hindi and Hinglish not reviewed.
+# 26 Dec 2026, audit fixes. Tamil reviewed and approved by a native speaker on 26 Dec 2026, no corrections; Hindi and Hinglish not reviewed.
 # Beside these, app/agent/optout.py holds the sentence patterns.
 opt_out_unsure:
   en: ["leave me alone", "dont disturb", "do not disturb", "stop disturbing", "stop bothering"]

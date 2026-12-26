@@ -239,7 +239,10 @@ class Worker:
             self.swept_once, self.next_sweep = True, self.now() + SWEEP_PAUSE
 
     async def contact(self) -> None:
-        """Open cases for new NDRs, second attempts first, never more than MAX_OPEN_CASES held by the agent.
+        """Open cases for new NDRs, never more than MAX_OPEN_CASES held by the agent.
+
+        The brand holding the fewest cases goes first, so one brand cannot fill every place; within a brand,
+        and between brands holding the same number, second attempts go first.
 
         Cases the desk owns do not count: silent customers must not stop new ones being contacted.
 
@@ -254,9 +257,14 @@ class Worker:
             return
         brands = list(self.settings.pilot_brands)
         waiting = await self._rows(
-            "SELECT * FROM ndrs n WHERE tenant_id=%s AND pii_enc IS NOT NULL AND (%s OR brand = ANY(%s))"
-            " AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.tenant_id=n.tenant_id AND c.ndr_id=n.ndr_id)"
-            " ORDER BY attempt_no DESC NULLS LAST, attempted_at LIMIT %s", (self.tenant, not brands, brands, room))
+            "WITH held AS (SELECT m.brand, count(*) AS n FROM cases c JOIN ndrs m USING (tenant_id, ndr_id)"
+            "  WHERE c.tenant_id=%s AND c.stage <> 'closed' AND c.owner='agent' GROUP BY m.brand),"
+            " waiting AS (SELECT n.*, row_number() OVER (PARTITION BY brand ORDER BY attempt_no DESC NULLS LAST,"
+            "  attempted_at) AS place FROM ndrs n WHERE tenant_id=%s AND pii_enc IS NOT NULL AND (%s OR brand = ANY(%s))"
+            "  AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.tenant_id=n.tenant_id AND c.ndr_id=n.ndr_id))"
+            " SELECT waiting.* FROM waiting LEFT JOIN held USING (brand)"
+            " ORDER BY coalesce(held.n, 0) + place, attempt_no DESC NULLS LAST, attempted_at LIMIT %s",
+            (self.tenant, self.tenant, not brands, brands, room))
         for row in waiting:
             try:
                 await self.service.contact(self.tenant, self._as_ndr(row))

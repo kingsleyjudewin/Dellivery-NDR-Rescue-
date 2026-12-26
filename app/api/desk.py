@@ -239,6 +239,13 @@ async def close(case_id: str, request: Request):
     return _row(await _find(request, case_id))
 
 
+@router.get("/brands")
+async def brands(request: Request):
+    _operator(request)
+    state = request.app.state
+    return {"brands": await store.brands(state.pool, state.desk.tenant)}
+
+
 @router.get("/metrics")
 async def metric_summary(request: Request, brand: str | None = None):
     _operator(request)

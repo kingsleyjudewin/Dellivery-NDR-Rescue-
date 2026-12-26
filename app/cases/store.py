@@ -572,6 +572,13 @@ async def desk_rows(pool, tenant_id: str, *, view=None, awb=None, reason=None, l
         return await _all(conn, sql, [*args, limit])
 
 
+async def brands(pool, tenant_id: str) -> list[str]:
+    async with pool.connection() as conn:
+        rows = await _all(conn, "SELECT DISTINCT brand FROM ndrs WHERE tenant_id=%s AND brand <> '' ORDER BY brand",
+                          (tenant_id,))
+    return [r["brand"] for r in rows]
+
+
 async def desk_row(pool, tenant_id: str, case_id) -> dict | None:
     async with pool.connection() as conn:
         return await _one(conn, ROW + " WHERE c.tenant_id=%s AND c.id=%s", (tenant_id, case_id))

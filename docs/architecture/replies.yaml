@@ -331,7 +331,7 @@ address_unchanged:
   hinglish: "Is order ka address humne nahi badla hai."
   ta: "இந்த ஆர்டரின் முகவரியை நாங்கள் மாற்றவில்லை."
 
-# 26 Dec 2026, Batch 2. Tamil awaits the reviewer; Hindi and Hinglish not reviewed.
+# 26 Dec 2026, Batch 2. Tamil reviewed and approved by a native speaker on 26 Dec 2026, no corrections; Hindi and Hinglish not reviewed.
 ask_city:
   en: "Which city is this pincode in?"
   hi: "यह पिनकोड किस शहर का है?"

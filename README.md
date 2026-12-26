@@ -63,7 +63,7 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | New booking, address, online payment, return, STOP on a separate key | PASS, one change each in the TMS |
 | Takeover, second operator refused, silence, hand back | PASS |
 | Inbox filters, analytics counts, phone width, sign out | PASS |
-| Worker contacting new failures after the fix | PASS: 50 new cases, the two pilot brands only |
+| Worker contacting new failures after the fix (when two brands were set) | PASS: 50 new cases, those two brands only |
 | Two-browser run at 17:17 to 17:31, on the build of `c4bfd77`: booking, takeover, wrong pincode, discount then return, abuse, STOP, refresh and double click | Customer side: 14 steps passed, 1 failed (no desk contact details in the polite close). Screenshots `docs/evidence/e2e-*` |
 
 The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen

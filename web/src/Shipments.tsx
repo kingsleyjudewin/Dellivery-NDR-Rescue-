@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, query, type Row } from "./api";
 import { LANGUAGES, REASONS, since, status, words } from "./labels";
 import { go, Link, useLocation } from "./router";
-import { Empty, Notice, PageHead, Shell, Status, TestData } from "./ui";
+import { BrandSelect, Empty, Notice, PageHead, Shell, Status, TestData } from "./ui";
 
 const TABS = [["all", "All"], ["needs_you", "Needs you"], ["waiting", "Waiting"], ["rescued", "Rescued"], ["closed", "Closed"]];
 const EMPTY: Record<string, string> = {
@@ -134,7 +134,7 @@ export function Shipments() {
             <option value="">All languages</option>
             {Object.entries(LANGUAGES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
-          <input className="field" placeholder="Brand" aria-label="Brand" value={filters.brand} onChange={(e) => set("brand", e.target.value)} />
+          <BrandSelect value={filters.brand} onChange={(brand) => set("brand", brand)} />
           <label className="label flex items-center gap-2">From<input className="field" type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} /></label>
           <label className="label flex items-center gap-2">To<input className="field" type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} /></label>
         </div>

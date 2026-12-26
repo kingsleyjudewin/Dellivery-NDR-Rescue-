@@ -45,4 +45,4 @@ brand ₹150 to ₹200.
 - A saved booking could be sent after its date had passed. Fixed.
 - The sandbox write outage was a real test: nothing was claimed as booked, and four saved writes arrived once each.
 - Following the client, a silent customer goes to the desk. At 2,000 failures that queue needs staffing or a filter;
-  the pilot contacts two brands.
+  all 10 brands are contacted, so use the brand filter.

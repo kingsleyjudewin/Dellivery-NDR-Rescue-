@@ -726,6 +726,30 @@ paths:
                 properties:
                   ok:
                     type: boolean
+  /api/desk/brands:
+    get:
+      operationId: brands
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [brands]
+                properties:
+                  brands:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/desk/metrics:
     get:
       operationId: metrics
