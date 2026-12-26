@@ -61,10 +61,10 @@ Each line is a separate run; do not add them up.
 | Takeover, second operator refused, silence, hand back | PASS |
 | Inbox filters, analytics counts, phone width, sign out | PASS |
 | Worker contacting new failures after the fix | PASS: 50 new cases, the two pilot brands only |
+| Two-browser run at 17:17 to 17:31, on the build of `c4bfd77`: booking, takeover, wrong pincode, discount then return, abuse, STOP, refresh and double click | Customer side: 14 steps passed, 1 failed (no desk contact details in the polite close). Screenshots `docs/evidence/e2e-*` |
 
-Writes were tested live on the build of `a5b0937`. The one later change (`c4bfd77`, never send an expired booking)
-is tested against a simulated TMS only. Also not tested live: a desk screen showing an unanswered write, an expired
-desk session, and the Hinglish change-of-slot, discount and return chats in the browser.
+The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen
+showing an unanswered write, and an expired desk session.
 
 ## Limits
 - No WhatsApp or SMS. No delivery status from the TMS, so no delivery or RTO figures.
@@ -74,6 +74,8 @@ desk session, and the Hinglish change-of-slot, discount and return chats in the 
 - A write still unsent after 30 minutes goes to the desk; it is not retried after that.
 - Signing out removes the browser's cookie; a copied cookie still works until it expires (12 hours).
 - An English address request can be answered in the NDR's language.
+- The desk contact given to angry customers is a name only (`DESK_CONTACT`), with no number or email.
+- The case page can show the earlier TMS status for up to a minute after a confirmed write.
 - Removing personal details before the model call is not complete (see `docs/architecture/05_AGENT.md`).
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed to the customer later.
 - One shared desk password. One instance only. Hindi, Hinglish and Tamil unchecked by a native speaker.

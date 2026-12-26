@@ -36,6 +36,7 @@ now; about $13 a month if paid), and your desk's time. It is well under your ₹
 - Booking, address change, online payment, return and STOP each changed the TMS exactly once.
 - For 20 to 30 minutes the sandbox refused every write. Customers were not told anything was booked, and the four
   saved changes arrived afterwards, once each.
+- Angry customers are told to contact "the Dellivery help desk", with no number or email. Please give us one.
 - The test found two faults, both fixed: silent customers had stopped all new contact, and an old booking could be
   sent after its date.
 - The live screen showed ₹35 per rescue after 101 contacts and 1 booking. They were test contacts that nobody
