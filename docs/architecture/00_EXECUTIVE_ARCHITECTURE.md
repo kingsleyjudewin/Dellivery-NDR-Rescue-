@@ -47,7 +47,7 @@ A failed delivery arrives from the TMS. The agent messages the customer in their
 | 09_OPERATIONS.md | Security, monitoring, performance, failures, hosting | 13, 16, 17, 19, 22 |
 | 10_TESTS_AND_TRACEABILITY.md | Tests, requirement matrix | 18, 21 |
 | 11_PLAN_AND_REVIEW.md | Build order, reviews, gates | 20 |
-| DIAGRAMS.md | 12 Mermaid diagrams | diagrams/ |
+| DIAGRAMS.md | Stages, failure reasons, finding failures, write status; the other diagrams are in ARCHITECTURE.md | diagrams/ |
 | decisions/ | ADR 001 to 006 | same |
 | checks/ | Scripts that test the schema and these documents | |
 

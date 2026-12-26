@@ -1,227 +1,156 @@
 # Diagrams
 
-Rendered by GitHub. Names match the modules in 02 and the statuses in 06 and 07.
+The system overview, one message's journey, the lost-response sequence and the data model are in
+[ARCHITECTURE.md](../../ARCHITECTURE.md). These cover the rules. Names match the code.
 
-## 1. System context
+## Colour key
+Colour shows who does the work.
+
+```mermaid
+flowchart TB
+  k1(Customer):::cust ~~~ k5(Desk person):::desk
+  k2(AI model):::ai ~~~ k6[(Database)]:::db
+  k3(Fixed code):::code ~~~ k7(Problem or retry):::bad
+  k4(Dellivery TMS):::tms
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef ai fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef bad fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#0F172A
+```
+
+## 5. A case has five stages, and closed is final
+Read from the top; each arrow says who or what moves the case. These are all the moves `app/cases/store.py` allows.
+"Ended" means STOP, abuse, a newer case or the desk closing it.
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 70}}}%%
+flowchart TB
+  new -->|opening sent| awaiting_customer
+  awaiting_customer -->|details complete| awaiting_confirmation
+  awaiting_confirmation -->|says yes| executing
+  executing -->|TMS accepts, or ended| closed
+  awaiting_customer -->|detail missing| awaiting_customer
+  awaiting_confirmation -->|changed| awaiting_confirmation
+  awaiting_confirmation -->|no, hand back| awaiting_customer
+  executing -->|refused, hand back| awaiting_customer
+  awaiting_customer -->|ended early| closed
+  awaiting_confirmation -->|ended early| closed
+  new -->|linked case| awaiting_confirmation
+  new -->|opted out| closed
+  new(new):::code
+  awaiting_customer(awaiting_customer):::cust
+  awaiting_confirmation(awaiting_confirmation):::cust
+  executing(executing):::tms
+  closed(closed):::db
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+```
+
+A later request on a closed case starts a new, linked case. A follow-up for the desk starts at
+`awaiting_customer`.
+
+## 6. The failure reason picks only the first question
+Read each row from the courier's reason to what the customer is asked. An unknown reason goes to the desk.
+
 ```mermaid
 flowchart LR
-  C[Customer] <--> S[Dellivery Rescue]
-  E[Evaluator] --> S
-  O[NDR desk] <--> S
-  S <--> T[Dellivery TMS]
-  S -- masked text --> L[LLM provider]
+  r1(CUSTOMER_NOT_REACHABLE):::tms --> q1(Which day and time?):::code
+  r2(FUTURE_DELIVERY_REQUESTED):::tms --> q1
+  r3(ADDRESS_ISSUE):::tms --> q2(Send the full address):::code
+  r4(CUSTOMER_REFUSED):::tms --> q3(Keep it or return?):::code
+  r5(COD_NOT_READY):::tms --> q4(Pay online or later?):::code
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
 ```
 
-## 2. Containers
+## 6, continued. Every change is checked, then needs a yes
+The customer may ask for any change, whatever the reason: follow their answer downwards.
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 18, "wrappingWidth": 160}}}%%
+flowchart TB
+  A{What do they want?}:::code
+  A -- new day --> B(Day and time slot<br/><small>next 3 days, no Sunday</small>):::code
+  A -- new address --> C(Line, landmark, pincode<br/><small>TMS checks the pincode</small>):::code
+  A -- pay or return --> E(No extra details):::code
+  B --> Y{Yes, and still valid?}:::cust
+  C --> Y
+  E --> Y
+  Y -- yes --> T(TMS action<br/><small>reattempt, address, payment, return</small>):::tms
+  A -- a person --> H(Desk takes the case):::desk
+  B -- outside dates twice --> H
+  C -- pincode refused twice --> H
+  T -- refused or unclear --> H
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+```
+
+The desk also takes over for suspected fraud or a failed payment, after two unclear messages, a change the brand does not allow, or when the TMS cannot be
+reached. A shipment already being returned takes no other change.
+
+## 7. New failures are contacted without anyone asking
+Read from the top: from the TMS to the customer, and to the desk if nobody answers.
+
 ```mermaid
 flowchart TB
-  subgraph App[One web instance]
-    W[React console and chat page, static files]
-    A[FastAPI routes]
-    M[Case, agent and TMS modules]
-    B[Background loop]
-  end
-  W --> A --> M
-  B --> M
-  M --> D[(PostgreSQL)]
-  M --> T[TMS]
-  M --> L[LLM provider]
+  A(Read open failures<br/><small>every 20 minutes</small>):::tms --> B[(Save the new ones)]:::db
+  B --> C{Under 50 open?}:::code
+  C -- no --> W(Wait for a place):::code
+  C -- yes --> D{Failed within 24 hours?}:::code
+  D -- yes --> E(Contact these first):::code
+  D -- no --> F(At most 10 places):::code
+  E --> G(Opening message and question):::code
+  F --> G
+  G --> H{Reply in 45 minutes?}:::cust
+  H -- yes --> K(Carry on the chat):::cust
+  H -- no --> I(One reminder):::code
+  I --> J{Reply in 45 more?}:::cust
+  J -- yes --> K
+  J -- no --> L(Desk queue):::desk
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
 ```
 
-## 3. Module dependencies
+Nothing is sent before one full pass of the open failures, or during quiet hours if they are set. A TMS webhook
+may save a failure sooner. A late reply to a silent case brings it back to the agent.
+
+## 8. A change is not done until the TMS shows it
+Read from `pending`; these are the statuses in `tms_writes`. A retry leaves a write `unknown`.
+
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 70}}}%%
 flowchart TB
-  api[api: eval, chat, desk, hooks] --> service[cases/service]
-  worker --> service
-  service --> privacy[agent/privacy]
-  service --> understand[agent/understand]
-  service --> rules[agent/rules]
-  service --> replies[agent/replies]
-  service --> client[tms/client]
-  service --> writer[tms/writer]
-  service --> store[cases/store]
-  privacy --> address[agent/address]
-  rules --> dates[agent/dates]
-  writer --> client
-  writer --> verify[tms/verify]
-  client --> limiter[tms/limiter]
-  store --> db[(db)]
-  writer --> db
-  api --> metrics
-  metrics --> db
-```
-
-## 4. Understanding a message
-```mermaid
-sequenceDiagram
-  participant S as cases/service
-  participant P as privacy
-  participant U as understand
-  participant L as LLM
-  participant R as rules
-  S->>P: prepare(text, case)
-  alt opt-out, yes or no, or address-like text
-    P-->>S: local result
-  else other text
-    P-->>S: masked text
-    S->>U: understand(masked)
-    U->>L: prompt and schema
-    L-->>U: JSON
-    alt valid
-      U-->>S: Understanding
-    else invalid twice
-      U-->>S: unclear
-    end
-  end
-  S->>R: decide(understanding, context)
-  R-->>S: reply, stage, draft, action
-```
-
-## 5. Recovery, normal path
-```mermaid
-sequenceDiagram
-  participant C as Customer
-  participant A as App
-  participant D as Database
-  participant T as TMS
-  A->>C: Opening message and question
-  C->>A: kal shaam ko bhej do
-  A->>D: Save draft, awaiting_confirmation
-  A->>C: Saturday 26 December, evening. Sahi hai?
-  C->>A: Haan
-  A->>D: Save write, executing
-  A->>T: POST reattempt with key
-  T-->>A: 2xx
-  A->>T: GET shipment
-  T-->>A: Change is present
-  A->>D: verified, closed
-  A->>C: Booked
-```
-
-## 6. NDR intake
-```mermaid
-sequenceDiagram
-  participant H as Webhook
-  participant W as worker
-  participant T as TMS
-  participant D as Database
-  H->>W: Hint with AWB, may be dropped
-  W->>T: GET ndr by AWB
-  loop Every 20 minutes, page by page, even when idle
-    W->>T: GET open NDRs
-    T-->>W: 50 rows and next_page
-  end
-  W->>D: Insert, ignore if known
-  alt New and not opted out
-    W->>D: Create case, save opening message
-  else Known or opted out
-    W->>D: No contact
-  end
-```
-
-## 7. Write status
-```mermaid
-stateDiagram-v2
-  [*] --> pending: saved
-  pending --> unknown: about to send
-  unknown --> unknown: retry, same key
-  unknown --> acknowledged: 2xx
-  unknown --> verified: read shows change
-  unknown --> rejected: 4xx on first attempt
-  unknown --> manual_review: not settled in 30 min
-  acknowledged --> verified: read shows change
-  acknowledged --> manual_review: reads disagree
-  verified --> [*]
-  rejected --> [*]
-  manual_review --> [*]: desk settles it
-```
-
-## 8. Lost response
-```mermaid
-sequenceDiagram
-  participant A as tms/writer
-  participant D as Database
-  participant T as TMS
-  A->>D: status unknown, attempt 1
-  A->>T: POST reattempt, key K
-  Note over T: Change is saved
-  T--xA: Response lost
-  A->>D: Event write_unknown
-  Note over A: Wait with jitter
-  A->>D: attempt 2
-  A->>T: Same body, key K
-  Note over T: Key K seen, no second booking
-  T-->>A: 2xx
-  A->>T: GET shipment
-  T-->>A: One booking
-  A->>D: verified
-```
-
-## 9. Human takeover during a reply
-```mermaid
-sequenceDiagram
-  participant O as Operator
-  participant A as App
-  participant D as Database
-  A->>D: Read case, version 4
-  A->>A: LLM call in progress
-  O->>D: Take over, version 5, owner human
-  A->>D: Insert reply if owner is agent and version is 4
-  D-->>A: No row inserted
-  A->>A: Drop the reply
-  O->>D: Manual reply
-```
-
-## 10. Conversation stages
-```mermaid
-stateDiagram-v2
-  [*] --> new
-  new --> awaiting_customer: opening sent, or desk follow-up
-  new --> awaiting_confirmation: linked case, request complete
-  new --> closed: opted out earlier
-  awaiting_customer --> awaiting_customer: missing detail
-  awaiting_customer --> awaiting_confirmation: details complete
-  awaiting_customer --> closed: polite close or opt-out
-  awaiting_confirmation --> awaiting_confirmation: changed request
-  awaiting_confirmation --> awaiting_customer: no
-  awaiting_confirmation --> executing: yes
-  awaiting_confirmation --> closed: polite close or opt-out
-  executing --> closed: accepted or opt-out
-  executing --> awaiting_customer: rejected
-  closed --> [*]
-```
-
-A later request on a closed case starts a linked case at `new`.
-
-## 11. Deployment
-```mermaid
-flowchart LR
-  G[GitHub repo] -- deploy --> R
-  subgraph Render
-    R[Free web instance, sleeps when unused]
-  end
-  K[Free pinger] -- GET /ping --> R
-  P[(Free Postgres, Neon)]
-  R --> P
-  R --> T[TMS sandbox]
-  R --> L[LLM]
-  V[Secrets in host settings] --> R
-```
-
-## 12. What happens when a write fails
-```mermaid
-flowchart TB
-  S[Send write] --> Q{Result}
-  Q -- 2xx --> A[acknowledged, read back]
-  Q -- 429 --> W[Wait for Retry-After] --> S
-  Q -- 5xx, timeout --> K{Keys honoured?}
-  K -- yes --> J[Wait with jitter, same key] --> S
-  K -- no --> B[Read back only]
-  Q -- 4xx --> F{First attempt?}
-  F -- yes --> X[rejected, ask customer]
-  F -- no --> B
-  A --> M{Change visible?}
-  B --> M
-  M -- yes --> V[verified]
-  M -- no, retries used --> H[manual_review, desk]
+  pending -->|about to send| unknown
+  unknown -->|accepted| acknowledged
+  acknowledged -->|read shows it| verified
+  unknown -->|read shows it| verified
+  unknown -->|refused| rejected
+  unknown -->|cannot tell| manual_review
+  acknowledged -->|reads disagree| manual_review
+  manual_review -->|desk finds it| verified
+  manual_review -->|desk releases| rejected
+  pending -->|order returned| rejected
+  pending -->|too late| manual_review
+  unknown -->|rate limited| pending
+  pending(pending):::code
+  unknown(unknown):::bad
+  acknowledged(acknowledged):::tms
+  verified(verified):::db
+  rejected(rejected):::bad
+  manual_review(manual_review):::desk
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef bad fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#0F172A
 ```

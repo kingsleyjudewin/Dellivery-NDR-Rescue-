@@ -16,10 +16,12 @@ def tab(f, h):  # first column of the first table under a heading
     return set(re.findall(r"^\| (\w+) \|", m, re.M)) - {"Stage", "Status"}
 chk("stages: schema = rules doc", stage == tab("06_RECOVERY_RULES.md","## Stages"))
 chk("write status: schema = TMS doc", status == tab("07_TMS_RELIABILITY.md","## Write protocol"))
-dg = T["DIAGRAMS.md"]; st = lambda h: set(re.findall(r"\b([a-z_]+) -->|--> ([a-z_]+)", dg[dg.index(h):].split("```")[1]))
-fl = lambda s: {x for t in s for x in t if x}
-chk("stages: schema = diagram 10", stage == fl(st("## 10.")), fl(st("## 10.")))
-chk("write status: schema = diagram 7", status == fl(st("## 7.")), fl(st("## 7.")))
+dg = T["DIAGRAMS.md"]; top = R.parent.parent; arch = (top/"ARCHITECTURE.md").read_text()
+drawn = lambda h: dg[dg.index(h):].split("```mermaid")[1].split("```")[0]
+moves = lambda h: set(re.findall(r"^\s*(\w+) -->(?:\|[^|\n]*\|)? *(\w+)", drawn(h), re.M))
+fl = lambda s: {x for t in s for x in t}
+chk("stages: schema = stage diagram", stage == fl(moves("## 5.")), fl(moves("## 5.")))
+chk("write status: schema = status diagram", status == fl(moves("## 8.")), fl(moves("## 8.")))
 ev = api["paths"]
 chk("eval contract paths", all(p in ev for p in ("/api/eval/conversations","/api/eval/conversations/{id}/messages")))
 chk("eval request and response fields", set(ev["/api/eval/conversations"]["post"]["requestBody"]["content"]["application/json"]["schema"]["properties"]) == {"awb","tms_api_key"} and set(sch["Started"]["properties"]) == {"conversation_id","messages"} and set(sch["Replies"]["properties"]) == {"messages"} and set(sch["Text"]["properties"]) == {"text"})
@@ -34,7 +36,15 @@ files = {p.name for p in R.rglob("*") if p.is_file()}; links = set(re.findall(r"
 chk("every document named exists", links <= files, links - files)
 ids = re.findall(r"^\| (R\d+[ab]?) \|", T["10_TESTS_AND_TRACEABILITY.md"], re.M); used = set(re.findall(r"\bR\d+[ab]?\b", "".join(T.values())))
 chk("requirement ids are defined once and resolve", len(ids) == len(set(ids)) and used <= set(ids) | {"R4"}, used - set(ids))
-chk("12 diagrams", dg.count("```mermaid") == 12)
+blocks = re.findall(r"```mermaid\n(.*?)```", arch + dg, re.S)
+chk("12 diagrams, counting the two colour keys", len(blocks) == 12, len(blocks))
+named = {f for b in blocks for f in re.findall(r"\b(?:app|web|config|docs)/[\w./-]*\w", b)}
+chk("every file named in a diagram exists", named and all((top/f).exists() for f in named), {f for f in named if not (top/f).exists()})
+er = next(b for b in blocks if b.lstrip().startswith("erDiagram"))
+tables = dict(re.findall(r"CREATE TABLE (\w+) \((.*?)\n\);", sql, re.S))
+boxes = dict(re.findall(r"^  (\w+) \{(.*?)^  \}", er, re.S | re.M))
+chk("data model: the eight tables, and only real columns", set(boxes) == set(tables) and all(
+    re.search(rf"(^|,)\s*{c}\s", tables[t], re.M) for t, body in boxes.items() for c in re.findall(r"^\s+\w+ (\w+)", body, re.M)))
 voc = yaml.safe_load((R/"vocabulary.yaml").read_text()); langs = {"en","hi","hinglish","ta"}
 flat = {k: voc[k] for k in ("yes","no","opt_out_exact","opt_out_phrases","refuse","wants_offer","wants_human","abuse","question_words","address_words","date_words","acknowledge","payment_words","pay_online","deny_order","negation","language_words")}
 groups = dict(flat, **{f"{g}.{k}": v for g in ("days","weekdays","months","slots") for k, v in voc[g].items()})
@@ -48,8 +58,11 @@ tpl = {"offer_slot_passed","desk_contact","confirm_slot","offer_sunday","offer_w
 chk("every template the rules name exists", tpl <= set(rep), tpl - set(rep))
 rules = T["06_RECOVERY_RULES.md"]
 tab_edges = {(m[1], to) for m in re.finditer(r"^\| (new|awaiting_customer|awaiting_confirmation|executing|closed) \|[^|]*\|([^|]*)\|", rules[rules.index("## Stages"):rules.index("### Mapping")], re.M) for to in re.findall("|".join(stage), m[2])}
-dg_edges = {e for e in re.findall(r"^\s*(\w+) --> (\w+)", dg[dg.index("## 10."):].split("```")[1], re.M)}
-chk("transitions: rules table = diagram 10", tab_edges == dg_edges, tab_edges ^ dg_edges)
+dg_edges = moves("## 5.")
+chk("transitions: rules table = stage diagram", tab_edges == dg_edges, tab_edges ^ dg_edges)
+code = (top/"app/cases/store.py").read_text().split("TRANSITIONS = {")[1].split("\n}")[0]
+code_edges = {(a, b) for a, to in re.findall(r'"(\w+)": (?:\{([^}]*)\}|set\(\))', code) for b in re.findall(r'"(\w+)"', to)}
+chk("transitions: code = stage diagram", code_edges == dg_edges, code_edges ^ dg_edges)
 chk("closed is terminal", not any(a == "closed" for a, _ in tab_edges | dg_edges))
 intents = set(re.findall(r'"(\w+)"', T["05_AGENT.md"].split("intent: Literal[")[1].split("]")[0]))
 chk("every intent is handled in the rules", all(i in rules for i in intents), {i for i in intents if i not in rules})

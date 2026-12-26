@@ -3,31 +3,228 @@
 One Python web service, one PostgreSQL database, one AI call per message that only labels what the customer meant.
 Longer design notes are in `docs/architecture/`; this file describes the code as it is.
 
-## Diagram
+## Colour key
+Colour shows who does the work, here and in [docs/architecture/DIAGRAMS.md](docs/architecture/DIAGRAMS.md).
+
 ```mermaid
-flowchart LR
-  C[Customer: web chat page] --> API
-  E[Evaluation endpoints] --> API
-  O[Desk console: React] --> API
-  H[TMS webhook, a hint only] --> API
-  P[Free pinger: GET /ping] --> API
-  subgraph APP[One web instance: FastAPI]
-    API[app/api] --> SVC[cases/service]
-    W[worker: scan, retry, remind, hand off, purge] --> SVC
-    SVC --> GATE[agent/privacy: mask, or read locally]
-    GATE -->|masked text| U[agent/understand]
-    SVC --> RULES[agent/rules and dates: decide]
-    SVC --> REP[agent/replies: approved wording]
-    SVC --> STORE[cases/store]
-    SVC --> WR[tms/writer: save, send, read back]
-    WR --> CL[tms/client: retries, limiter]
-    API --> DESK[cases/desk and metrics]
-  end
-  U -->|labels only| AI[Gemini, then Groq; else a word list]
-  STORE --> DB[(PostgreSQL)]
-  WR --> DB
-  CL --> TMS[Dellivery TMS]
+flowchart TB
+  k1(Customer):::cust ~~~ k5(Desk person):::desk
+  k2(AI model):::ai ~~~ k6[(Database)]:::db
+  k3(Fixed code):::code ~~~ k7(Problem or retry):::bad
+  k4(Dellivery TMS):::tms
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef ai fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef bad fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#0F172A
 ```
+
+## One web app does the work; the AI only reads messages
+Read from left to right: who calls the app, what runs inside it, and what it depends on.
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 36, "wrappingWidth": 130}}}%%
+flowchart LR
+  subgraph who[People and callers]
+    C(Customer chat):::cust
+    E(Evaluator):::cust
+    D(Desk console):::desk
+    P(cron-job.org):::code
+  end
+  subgraph app[FastAPI app on Render]
+    API(Web routes<br/><small>app/api</small>):::code
+    W(Timed worker<br/><small>app/worker.py</small>):::code
+    S(Cases and rules<br/><small>app/cases/service.py</small>):::code
+    WR(TMS writer<br/><small>app/tms/writer.py</small>):::code
+  end
+  subgraph ai[Reads masked text]
+    direction TB
+    G(Gemini):::ai -- fails --> Q(Groq):::ai
+    Q -- fails --> L(Local word list):::code
+  end
+  DB[(Neon Postgres)]:::db
+  T(Dellivery TMS):::tms
+  C --> API
+  E --> API
+  D --> API
+  P -- ping --> API
+  API --> S
+  W --> S
+  S -- masked text --> ai
+  S --> DB
+  S --> WR
+  WR --> T
+  style who fill:none,stroke:#64748B
+  style app fill:none,stroke:#64748B
+  style ai fill:none,stroke:#64748B
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef ai fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+```
+
+The TMS can also send a webhook. It has no signature, so it is only a hint: the app asks the TMS what is true
+(`app/api/hooks.py`).
+
+## The AI labels, fixed code decides
+Read from the top: a message is checked for STOP and ownership before anything tries to understand it.
+
+```mermaid
+flowchart TB
+  A(Customer message saved):::cust --> B{Says STOP?}:::code
+  B -- yes --> X(Opt out, confirm once):::code
+  B -- no --> C{Who has it?}:::code
+  C -- operator or opted out --> Y(Agent stays silent):::desk
+  C -- desk queue --> Z(Say once: team will help):::desk
+  C -- agent --> D(Privacy gate<br/><small>app/agent/privacy.py</small>):::code
+  D --> E{Needs AI?}:::code
+  E -- yes, masked --> F(AI labels the meaning<br/><small>Gemini, Groq, word list</small>):::ai
+  E -- no, read here --> G(Rules decide next step<br/><small>app/agent/rules.py</small>):::code
+  F --> G
+  G --> H{Customer said yes?}:::code
+  H -- no --> I(Ask or repeat back):::code
+  H -- yes --> J(Act on it, below):::tms
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef ai fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+```
+
+A case that is at the desk only because the customer was silent goes back to the agent when they reply.
+
+## Nothing is sent before it is saved
+This carries on from a "yes" above: follow the TMS answer to see what the customer is told.
+Before a booking, address or payment change is sent, the shipment is read: one being returned is not changed.
+
+```mermaid
+flowchart TB
+  A(Customer said yes):::cust --> B[(Save the write first)]:::db
+  B --> C(Send with a fixed key<br/><small>app/tms/writer.py</small>):::tms
+  C --> D{TMS answer?}:::code
+  D -- accepted --> E(Tell the customer):::code
+  E --> F(Worker reads it back):::code
+  F --> G{Change visible?}:::code
+  G -- yes --> H[(Marked verified)]:::db
+  G -- no --> R(Desk reviews it):::desk
+  D -- no answer --> U(Say: not confirmed yet):::bad
+  U --> V(Worker retries, same key):::bad
+  V -- accepted later --> E
+  D -- refused --> N{Can customer fix it?}:::code
+  N -- yes --> O(Ask again):::code
+  N -- no --> R
+  classDef cust fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#0F172A
+  classDef code fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#0F172A
+  classDef tms fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#0F172A
+  classDef desk fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#0F172A
+  classDef db fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+  classDef bad fill:#FEE2E2,stroke:#DC2626,stroke-width:2px,color:#0F172A
+```
+
+## A lost answer does not book twice
+Read downwards in number order; the shaded part is the failure.
+
+```mermaid
+%%{init: {"sequence": {"mirrorActors": false, "actorMargin": 20, "width": 110, "boxMargin": 6}}}%%
+sequenceDiagram
+  autonumber
+  box rgba(37,99,235,0.15) Customer
+    participant C as Customer
+  end
+  box rgba(22,163,74,0.15) Our code
+    participant A as TMS writer
+  end
+  box rgba(71,85,105,0.18) Database
+    participant D as Postgres
+  end
+  box rgba(234,88,12,0.15) Dellivery
+    participant T as TMS
+  end
+  C->>A: Yes
+  A->>D: Save booking and key
+  A->>D: Mark unknown before sending
+  A->>T: Book, key K
+  rect rgba(220,38,38,0.15)
+    Note over T: Booking made
+    T--xA: Answer lost
+    Note over A: Wait a moment
+    A->>T: Same request, key K
+    Note over T: K seen: still one booking
+  end
+  T-->>A: Accepted
+  A->>D: Mark acknowledged
+  A->>C: Booked
+  A->>T: Worker reads the shipment
+  T-->>A: One booking
+  A->>D: Mark verified
+```
+
+## Eight tables, with the case at the centre
+Each line reads "one to many" from the single bar to the crow's foot; only key columns are shown.
+
+```mermaid
+erDiagram
+  tenants ||--o{ ndrs : "has"
+  ndrs ||--o{ cases : "recovered by"
+  cases |o--o| cases : "follows"
+  cases ||--o{ messages : "holds"
+  cases ||--o{ tms_writes : "sends"
+  cases ||--o{ events : "logs"
+  cases |o--o{ llm_calls : "costs"
+  tenants {
+    text id PK
+    text label
+  }
+  ndrs {
+    text tenant_id PK
+    text ndr_id PK
+    text awb
+    text reason_code
+    bytea pii_enc
+  }
+  cases {
+    uuid id PK
+    text ndr_id FK
+    uuid previous_case_id FK
+    text stage
+    text owner
+  }
+  messages {
+    bigint id PK
+    uuid case_id FK
+    text sender
+    text body
+  }
+  tms_writes {
+    uuid id PK
+    uuid case_id FK
+    text action
+    text idempotency_key UK
+    text status
+  }
+  events {
+    bigint id PK
+    uuid case_id FK
+    text type
+    text actor
+  }
+  llm_calls {
+    bigint id PK
+    uuid case_id FK
+    text masked_input
+    int latency_ms
+  }
+  opt_outs {
+    text tenant_id PK
+    text phone_hash PK
+  }
+```
+
+`opt_outs` has no foreign key on purpose, so that a STOP outlives every other record.
 
 ## Data model
 Eight tables (`docs/architecture/schema.sql` is the source of truth).
@@ -51,7 +248,8 @@ Eight tables (`docs/architecture/schema.sql` is the source of truth).
    word list.
 5. `agent/rules` decides (within the brand's tone, actions and languages in `config/brands.yaml`): ask, restate for a yes, write, hand to the desk or close. Dates are computed in code
    (today to 3 days ahead, never Sunday); a pincode is checked with the TMS before an address is confirmed.
-6. On a yes, `tms/writer` saves the write, sends it and reads the shipment back. Only then is the customer told.
+6. On a yes, `tms/writer` saves the write and sends it. The customer is told once the TMS accepts, and the worker
+   then reads the shipment back. (With no worker running, the read-back comes first.)
 7. `cases/store` changes the stage and records the event.
 
 The worker reads open failures every 20 minutes (all pages, 50 per page), contacts new ones, retries writes, sends
