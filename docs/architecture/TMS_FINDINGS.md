@@ -72,4 +72,10 @@ that key starts with no messages. Test STOP last, or on its own key.
 | `POST /v1/sandbox/tenants` | the same 500 |
 | `GET /v1/ndr` | 200 |
 
+### Direct writes, outside the app
+At 16:52 IST, on a test key and unused pre-loaded NDRs, each with a fresh `Idempotency-Key`, in the request
+shape that succeeded on 25 Dec. Every one answered `500 INTERNAL Unexpected error`:
+`reattempt` (with and without `note`), `address`, `payment-mode`, `rto`, `opt-out`.
+The same single re-attempt was also refused at about 16:34, 16:47 and 16:49. The cause is the sandbox, not the app.
+
 The live test therefore used pre-loaded NDRs on existing keys instead of newly created ones.
