@@ -182,11 +182,14 @@ class Service:
         asked = ADDRESS_QUESTIONS.get(await store.last_question(self.pool, case["id"]))
         pending = CONFIRMING.get(case["draft"].get("action")) if case["stage"] == "awaiting_confirmation" else None
         stop_asked = await store.stop_asked(self.pool, case)
+        confirmed = await store.confirmed(self.pool, case)
+        places = tuple(part for source in (case["draft"], confirmed.get("address", {}))
+                       for part in (source.get("line1"), source.get("landmark")) if part)
         return privacy.prepare(text, privacy.Case(
             case["reason_code"], stop_asked=stop_asked, pending=pending, asked=asked, draft_action=case["draft"].get("action"),
             address_confirmed=await store.address_confirmed(self.pool, case), closed=case["stage"] == "closed",
             customer_name=pii.get("name"), line1=pii.get("line1"),
-            settled=bool(await store.confirmed(self.pool, case))))
+            settled=bool(confirmed), places=places))
 
     async def _context(self, case) -> DecisionContext:
         saved = case["draft"]

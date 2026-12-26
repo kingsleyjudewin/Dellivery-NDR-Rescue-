@@ -6,7 +6,7 @@ reaching the LLM. It does not remove it: see "Limits of redaction" there.
 import re
 from dataclasses import dataclass
 
-from app.agent import cities, optout
+from app.agent import cities, optout, private
 from app.agent.address import (VOCAB, AddressParts, has_address_signal, has_phrase, is_phrase, normalise,
                                made_of, parse_address, phrases)
 from app.agent.rules import Understanding
@@ -35,6 +35,7 @@ class Case:
     closed: bool = False
     customer_name: str | None = None
     line1: str | None = None         # the address on record
+    places: tuple[str, ...] = ()     # other address parts we hold: drafted or confirmed line and landmark
     settled: bool = False            # something has been confirmed and accepted
 
     @property
@@ -54,6 +55,24 @@ class Prepared:
 
 
 def prepare(text: str, case: Case) -> Prepared:
+    found = _prepare(text, case)
+    if found.masked is None:
+        return found
+    said = normalise(text)
+    if private.names_a_place(said):  # part of an address: it stays here, and the address is asked for
+        return _ask_locally(said, case)
+    return found
+
+
+def _ask_locally(text: str, case: Case) -> Prepared:
+    for intent in CONTROL_PHRASES:
+        if has_phrase(text, phrases(intent)):
+            return _local(text, intent)
+    parts = parse_address(text)
+    return _local(text, "fix_address", *_day_and_slot(text), address=parts)
+
+
+def _prepare(text: str, case: Case) -> Prepared:
     text = normalise(text)
     verdict = optout.classify(text)
     if verdict == "yes" or (case.asked == "stop" and made_of(text, [*phrases("yes"), "stop"])):
@@ -187,7 +206,4 @@ def mask(text: str, case: Case) -> str:
     text = HANDLE.sub("[email]", text)
     text = LONG_NUMBER.sub("[number]", text)
     text = DIGIT_RUN.sub("[number]", text)
-    known = [case.line1, case.customer_name, *(case.customer_name or "").split()]
-    for value in (v for v in known if v and len(v) >= 3):
-        text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", "[hidden]", text, flags=re.IGNORECASE)
-    return text
+    return private.mask(text, case.customer_name, case.line1, *case.places)
