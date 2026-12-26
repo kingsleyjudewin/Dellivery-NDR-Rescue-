@@ -24,7 +24,7 @@ receive collect keep give hand leave drop send bring come call deliver delivery 
 payment pay paid upi card money cancel return want need home office shop house busy free today tomorrow tonight
 morning afternoon evening night day week next after before later again now soon only just also very bad good service
 blocked late waiting available out back gate door dellivery customer care
-ko se ne ka ke ki hai hain hu hoon tha de do dena dijiye le lega legi lena lenge raha rahi kar karo karna bhej bhejo
+ko se ne ka ke ki hai hain hu hoon tha de do dena dijiye le lega legi lena lenge raha rahi kar karo karna bhej bhejo mera meri mere
 aana aa jao mein par pe wali wala ghar dukaan band nahi nahin mat kal parso aaj subah shaam dopahar paise bhai
 को से ने का के की है हैं हूँ था दे दो देना दें ले लेगा लेना रहा रही कर करो भेज भेजो भेजें आना आ में पर पे वाली वाला घर
 कल आज परसों सुबह शाम दोपहर मेरा मेरी आप मैं हम लोग नहीं
@@ -69,6 +69,29 @@ _INTRODUCTIONS = [re.compile(p, re.IGNORECASE) for p in (
     r"(?P<who>\S+)(?:\s+(?:akka|anna))?\s+kitta\b",
     rf"\b(?:give|hand|leave)\b(?:\s+\S+){{0,3}}?\s+(?:to|with)\s+(?P<who>{_TWO_CAPS})",
 )]
+# After a clue such as "give it to", "at" or "ko de do", a word in any case is taken for a name or a place,
+# unless it is an ordinary one. Ordinary here also means who (brother, भाई) and when (night, दोपहर).
+_AFTER_CLUE_ORDINARY = _set(f"""
+{_RELATIONS.replace("?", "").replace("|", " ")} neighbor neighbour parents family someone anyone somebody
+all least once time hour hours minute minutes min mins meeting hospital college school case fact advance moment
+person anytime around between about noon midnight weekend month year end start first last same other another
+isko usko unko inko mujhe unhe inhe aapko humko kisko kisi sabko kal time waqt baje
+दोपहर रात समय वक्त बजे इसको उसको उनको मुझे आपको किसी भाई बहन पड़ोसी दोस्त पापा मम्मी माँ
+அண்ணன் அண்ணனிடம் அக்கா அம்மா அப்பா தம்பி தங்கை நண்பர் பக்கத்து யாரிடம் அவரிடம் என்னிடம்
+காலையில் மாலையில் மதியத்தில் இரவில் வீட்டில் அலுவலகத்தில் ஆபீஸில் நேரத்தில் கடையில் வேலையில் நாளையில்
+""")
+_AFTER_CLUE = [re.compile(p, re.IGNORECASE) for p in (
+    r"\b(?:give|hand|leave|deliver|drop|pass)\b(?:\s+\S+){0,3}?\s+(?:to|with)\s+(?:(?:the|my|our)\s+)?(?P<who>\S+)",
+    r"\b(?:i am|i'?m|we are|live|living|staying|stay|be)\s+(?:(?:now|currently)\s+)?(?:at|in)\s+(?:(?:the|my|our|a|an)\s+)?(?P<who>\S+)",
+    r"(?P<who>\S+)\s+ko(?:\s+\S+){0,2}?\s+(?:de\s*do|de\s*dena|dedo|dena|de)(?!\w)",
+    r"(?P<who>\S+)\s+(?:mein|par)\b(?=.*\b(?:aana|aa|bhej|bhejo|dena|de|hoon|hu|rehta|rahunga|milunga)\b)",
+    r"(?P<who>\S+)\s+(?:को)\s+(?:\S+\s+){0,2}?(?:दे(?!\S)|दे\s|देना|दें|दीजिए|दो)",
+    r"(?P<who>\S+)\s+(?:में|पर)\s+(?=.*(?:आना|आओ|भेज|देना|दें|हूँ|हूं|रहता|रहूँगा|मिलूँगा))",
+    r"(?P<who>\S+(?:ிடம்|க்கு))\s+(?:கொடு|கொடுங்க|குடுங்க)",
+    r"(?P<who>\S+(?:ில்|யில்))\s+(?:இருக்க|இருப்ப|வாங்க|வந்து|கொடு)",
+    r"(?P<who>\S+)\s+(?:பக்கம்|பக்கத்தில்|ஏரியாவில்)\s",
+    r"(?P<who>\S+)\s+(?:la\s+(?:irukk|iruken|irupp)|pakkam\b|area\s+la\b)",
+)]
 _CAP_RUN = re.compile(r"(?<![\w\[])[A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+)+")
 
 
@@ -101,6 +124,11 @@ def mask(text: str, *held: str | None) -> str:
         for match in reversed(list(pattern.finditer(text))):
             start, end = match.span("who")
             text = text[:start] + _hide(text[start:end]) + text[end:]
+    for pattern in _AFTER_CLUE:
+        for match in reversed(list(pattern.finditer(text))):
+            start, end = match.span("who")
+            if words(match["who"]).strip() not in _AFTER_CLUE_ORDINARY:
+                text = text[:start] + _hide(text[start:end]) + text[end:]
     return _CAP_RUN.sub(lambda run: _hide(run.group()), text)  # "Suresh Iyer": two capitals in a row
 
 

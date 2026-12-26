@@ -63,6 +63,21 @@ LEAKS = [
     ("pakkathu veetu Suresh kitta kudunga", "Suresh"),
     ("Lakshmi akka kitta kudunga", "Lakshmi"),
     ("watchman Murugan kitta kudunga", "Murugan"),
+    # lower case, after a clue such as "give it to", "at", "in" or "ko de do"
+    ("give it to ramesh", "ramesh"),
+    ("i am at whitefield", "whitefield"),
+    ("i live in bellandur, come tomorrow", "bellandur"),
+    ("leave it with suresh tomorrow", "suresh"),
+    ("ramesh ko de do", "ramesh"),
+    ("parcel kavita ko kal de dena", "kavita"),
+    ("whitefield mein kal aana", "whitefield"),
+    ("रमेश को दे दो", "रमेश"),
+    ("व्हाइटफील्ड में कल आना", "व्हाइटफील्ड"),
+    ("ரமேஷிடம் கொடுங்க", "ரமேஷ"),
+    ("ரமேஷுக்கு கொடுங்க", "ரமேஷ"),
+    ("வேளச்சேரியில் இருக்கேன்", "வேளச்சேரி"),
+    ("வேளச்சேரி பக்கம் வாங்க", "வேளச்சேரி"),
+    ("naan velachery la irukken", "velachery"),
 ]
 ORDINARY = [
     "I am in Chennai till Monday, come after that", "I will be at the office tomorrow", "I am busy today, not at home",
@@ -71,6 +86,9 @@ ORDINARY = [
     "मैं कल घर पर नहीं रहूँगा", "पैसे नहीं थे, ऑनलाइन पेमेंट कर दूँ?", "मेरा भाई ले लेगा", "आप लोग आए ही नहीं",
     "kal ghar pe nahi hoon, parso aana", "mera bhai le lega", "dukaan band hai, shaam ko aana", "bus stop pe hoon",
     "நான் நாளைக்கு வீட்டில் இருக்க மாட்டேன்", "என் அண்ணன் வாங்கிக்கொள்வார்", "naalaiku veetla irukka maaten",
+    "come in the morning", "call me at least an hour before", "i am in a meeting now", "give it to my brother",
+    "give it to the security guard", "kal shaam mein aana", "order ko kal de dena", "isko mere bhai ko de do",
+    "दोपहर में आना", "भाई को दे दो", "காலையில் கொண்டு வாங்க", "மாலையில் வாங்க", "அண்ணனிடம் கொடுங்க", "நான் வீட்டில் இருப்பேன்",
 ]
 
 
