@@ -11,7 +11,7 @@ LANGUAGES = ("en", "hi", "hinglish", "ta")
 # Every template the code may use, grouped by the values it must show.
 _REQUIRED = {
     (): "ask_day_slot ask_day ask_slot ask_address ask_line1 ask_landmark ask_pincode ask_city ask_cod ask_refused "
-        "confirm_prepaid confirm_return confirm_not_ordered done_address done_prepaid done_return done_opt_out "
+        "confirm_prepaid confirm_return confirm_not_ordered bad_pincode done_address done_prepaid done_return done_opt_out "
         "write_unknown no_offer to_desk unclear ask_change ask_stop being_returned no_booking address_unchanged "
         "why_CUSTOMER_NOT_REACHABLE why_FUTURE_DELIVERY_REQUESTED why_ADDRESS_ISSUE why_CUSTOMER_REFUSED "
         "why_COD_NOT_READY weekday_mon weekday_tue weekday_wed weekday_thu weekday_fri weekday_sat weekday_sun "
@@ -21,6 +21,7 @@ _REQUIRED = {
     ("date", "slot"): "confirm_slot offer_sunday offer_window offer_slot_passed done_reattempt",
     ("line1", "landmark", "city", "pincode"): "confirm_address your_address",
     ("pincode",): "pincode_not_served",
+    ("date",): "sunday_ask_slot",
     ("brand", "item", "amount"): "answer_order",
     ("desk_contact",): "polite_close desk_contact",
 }

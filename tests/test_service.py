@@ -63,7 +63,8 @@ def test_an_unserved_pincode_is_asked_again_then_goes_to_the_desk(empty_database
 def test_a_5_digit_pincode_is_asked_for_again(empty_database):
     async def scenario(w):
         case, _ = await w.start(reason="ADDRESS_ISSUE")
-        assert await w.say(case, ADDRESS.replace("560038", "56003")) == [TEMPLATES["ask_pincode"]["en"]]
+        assert await w.say(case, ADDRESS.replace("560038", "56003")) == [TEMPLATES["bad_pincode"]["en"],
+                                                                       TEMPLATES["ask_pincode"]["en"]]
         assert "560038" in (await w.say(case, "560038"))[0]
 
     run(empty_database, scenario)

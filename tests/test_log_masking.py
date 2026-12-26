@@ -11,6 +11,14 @@ NAME, LINE1 = "Meenakshi Sundaram", "27 Kamaraj Salai"
 TYPED = "Flat 9, Rosewood Enclave, near Lotus Pond, 560038"
 
 
+@pytest.fixture(autouse=True)
+def fresh_filter(monkeypatch):
+    """Other tests register one-letter "secrets" in this process; a real key is never that short."""
+    monkeypatch.setattr(logs, "_secrets", set())
+    monkeypatch.setattr(logs, "_held", {})
+    monkeypatch.setattr(logs, "_held_pattern", None)
+
+
 @pytest.fixture
 def written():
     """What the app's own handler really writes, formatter and all."""

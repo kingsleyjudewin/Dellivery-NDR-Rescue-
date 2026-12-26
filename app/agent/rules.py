@@ -68,6 +68,7 @@ class DecisionContext:
     shipment_check: str = "unchecked"  # unchecked, allows_change, blocks_change or returned
     unclear_count: int = 0
     pincode_refusals: int = 0
+    bad_pincode: bool = False  # this message gave a pincode that is not 6 digits
     outside_window_requests: int = 0
     outcome_repeated: bool = False  # the outcome was already repeated after closing
     confirmed: dict = field(default_factory=dict)  # action -> the body the TMS accepted
@@ -116,7 +117,7 @@ def patch_address(context: DecisionContext, parts: AddressParts) -> DecisionCont
         check = "served"  # their answer to "which city?"
     elif parts.city and parts.city != context.draft.city:
         check = "unchecked"  # a different city, unasked: compare it with the pincode again
-    return replace(context, draft=draft, address_check=check)
+    return replace(context, draft=draft, address_check=check, bad_pincode=parts.bad_pincode)
 
 
 def decide(understanding: Understanding, context: DecisionContext) -> Decision:
@@ -215,8 +216,10 @@ def _reschedule(understanding: Understanding, context: DecisionContext) -> Decis
     context = replace(context, outside_window_requests=requests)
     if requests >= 2 and new_day and fitted.reason == "window":
         return _to_desk(context, "outside_window", draft=draft)
-    if slot is None:  # keep the wanted date: the reason it may move is explained once we offer
-        return _result(context, "ask_slot", draft=draft, stage="awaiting_customer")
+    if slot is None:  # keep the wanted date: it is offered, with its reason, once the slot arrives
+        sunday = fitted.reason == "sunday"  # a Sunday is said at once, not only after the slot
+        question = Reply("sunday_ask_slot", {"date": fitted.date}) if sunday else "ask_slot"
+        return _result(context, question, draft=draft, stage="awaiting_customer")
     return _offer(context, replace(draft, date=fitted.date, slot=fitted.slot), fitted.reason)
 
 
@@ -244,7 +247,8 @@ def _address(context: DecisionContext, draft: Draft) -> Decision:
             return _to_desk(context, "pincode_refused", **changes)
         return _result(context, reply, stage="awaiting_customer", **changes)
     if question := _missing_address_question(draft):
-        return _result(context, question, draft=draft, stage="awaiting_customer")
+        said = ("bad_pincode",) if context.bad_pincode and not draft.pincode else ()
+        return _result(context, *said, question, draft=draft, stage="awaiting_customer")
     if context.address_check == "unchecked":
         return _result(context, draft=draft, stage="awaiting_customer", action=Action("check_pincode"))
     if context.address_check == "city_unknown" and not draft.city:

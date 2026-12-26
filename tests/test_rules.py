@@ -237,7 +237,8 @@ def test_a_second_request_outside_the_window_goes_to_the_desk():
 def test_a_sunday_request_is_explained_when_the_slot_arrives_later():
     saturday = case(now=datetime(2027, 1, 2, 8, tzinfo=IST))
     first = decide(said("reschedule", day="sun"), saturday)
-    assert names(first) == ["ask_slot"]
+    assert names(first) == ["sunday_ask_slot"]  # said at once (26 December), and the slot is still asked for
+    assert first.draft.date == date(2027, 1, 3)  # the wanted day is kept until it is offered
     second = decide(said("reschedule", slot="morning"), after(saturday, first))
     assert (names(second), second.draft.date) == (["offer_sunday"], date(2027, 1, 4))
 
@@ -245,7 +246,7 @@ def test_a_sunday_request_is_explained_when_the_slot_arrives_later():
 def test_a_wrong_length_pincode_clears_the_old_one():
     context = patch_address(case(), AddressParts(**ADDRESS))
     changed = patch_address(context, AddressParts(bad_pincode=True))
-    assert names(decide(said("fix_address"), changed)) == ["ask_pincode"]
+    assert names(decide(said("fix_address"), changed)) == ["bad_pincode", "ask_pincode"]
 
 
 # ---- reopening ----

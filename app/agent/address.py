@@ -93,6 +93,9 @@ PINCODE = re.compile(
     r"(?<![\d/#])(\d{3}[ \-]\d{3}|\d{5,7})(?![\d/])(?:\s*(?:hai|है)(?!\w))?",
     re.IGNORECASE,
 )
+# "pincode 8000": too short or too long to be caught above, but the pin word says what it was meant to be.
+WRONG_LENGTH = re.compile(r"(?<![\w\u0900-\u097f\u0b80-\u0bff])(?:pin\s*cod[e]?|pin|पिन\s?कोड|பின்கோடு)\s*(?:number|no\.?)?"
+                          r"\s*(?:is|hai|है)?\s*[:=\-]?\s*(?:\d{1,4}|\d{8,})(?![\d/])(?:\s*(?:hai|है)(?!\w))?", re.IGNORECASE)
 # A full stop, comma, newline or similar ends a part. The stop in "No. 5" or "St. John" does not.
 SPLIT = re.compile(r"[,;\n।|!?]+|(?<!\bno)(?<!\bst)(?<!\brd)(?<!\bnr)(?<!\bopp)(?<!\bh)\.(?=\s|$)", re.IGNORECASE)
 FILLER = re.compile(
@@ -156,9 +159,11 @@ def has_address_signal(text: str) -> bool:
 
 def _take_pincode(text: str) -> tuple[str, str | None, bool]:
     """Remove pincodes from the text. The last one given wins."""
+    wrong_length = bool(WRONG_LENGTH.search(text))
+    text = WRONG_LENGTH.sub(" , ", text)
     matches = list(PINCODE.finditer(text))
     if not matches:
-        return text, None, False
+        return text, None, wrong_length
     digits = re.sub(r"\D", "", matches[-1].group(1))
     valid = len(digits) == 6 and digits[0] != "0"
     return PINCODE.sub(" , ", text), digits if valid else None, not valid

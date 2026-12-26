@@ -147,6 +147,8 @@ def _read_locally(text: str, case: Case) -> Prepared:
         if has_phrase(text, phrases(intent)):
             return _local(text, intent)
     parts = parse_address(text)
+    if case.asked in ("address", "pincode", "landmark") and re.fullmatch(r"[\d\s\-]{4,}", text) and not parts.pincode:
+        parts = AddressParts(bad_pincode=True)  # only digits, and not 6 of them: a mistyped pincode, not a place
     day, slot = _day_and_slot(text)
     whole_text_answers = case.asked in ("line1", "landmark") and not (parts.pincode or parts.bad_pincode or parts.landmark)
     if whole_text_answers and (day, slot) == ("none", "none"):
