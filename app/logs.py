@@ -1,13 +1,42 @@
-"""Removes keys, chat link tokens, phone numbers and long digit runs from every log line, tracebacks included."""
+"""Removes keys, chat link tokens, phone numbers, long digit runs, emails, and the names and addresses held for
+cases from every log line, tracebacks included."""
 import logging
 import re
 
-from app.agent.privacy import LONG_NUMBER
+from app.agent import private
+from app.agent.privacy import HANDLE, LONG_NUMBER
 
 DIGITS = re.compile(r"\d{6,}")
 # The server logs each request path, and a chat link's token opens that conversation.
 CHAT_LINK = re.compile(r"(/(?:api/chat|c)/)[^\s/?\"]+")
 _secrets: set[str] = set()
+HELD_LIMIT = 5000  # the newest names and address lines; older ones have left every running request
+_held: dict[str, None] = {}
+_held_pattern: re.Pattern | None = None
+
+
+def hold(*values: str | None) -> None:
+    """Remember a customer's name or address line, so that no later log line repeats it, whole or word by word."""
+    global _held_pattern
+    for value in values:
+        if not value or len(value) < 3:
+            continue
+        for part in (value.lower(), *private.held_words(value)):
+            if part not in _held:
+                _held[part] = None
+                _held_pattern = None
+    while len(_held) > HELD_LIMIT:
+        del _held[next(iter(_held))]
+
+
+def _without_held(text: str) -> str:
+    global _held_pattern
+    if not _held:
+        return text
+    if _held_pattern is None:
+        longest_first = "|".join(map(re.escape, sorted(_held, key=len, reverse=True)))
+        _held_pattern = re.compile(rf"(?<!\w)(?:{longest_first})(?!\w)", re.IGNORECASE)
+    return _held_pattern.sub("[held]", text)
 
 
 def hide(secret: str) -> None:
@@ -19,6 +48,7 @@ def redact(text: str) -> str:
     text = CHAT_LINK.sub(r"\1[token]", text)  # first: a secret replaced inside the path would hide it
     for secret in _secrets:
         text = text.replace(secret, "[key]")
+    text = _without_held(HANDLE.sub("[email]", text))
     return DIGITS.sub("[number]", LONG_NUMBER.sub("[number]", text))
 
 

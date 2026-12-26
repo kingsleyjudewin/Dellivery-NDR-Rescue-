@@ -6,6 +6,14 @@ import re
 
 from cryptography.fernet import Fernet
 
+from app import logs
+
+
+def _hold(value) -> None:
+    """Customer details pass through here, so this is where the log filter learns them."""
+    if isinstance(value, dict):
+        logs.hold(value.get("name"), value.get("line1"))
+
 
 class Crypto:
     def __init__(self, encryption_key: str, pepper: str):
@@ -13,10 +21,13 @@ class Crypto:
         self._pepper = pepper.encode()
 
     def encrypt(self, value) -> bytes:
+        _hold(value)
         return self._fernet.encrypt(json.dumps(value, ensure_ascii=False).encode())
 
     def decrypt(self, data: bytes):
-        return json.loads(self._fernet.decrypt(bytes(data)))
+        value = json.loads(self._fernet.decrypt(bytes(data)))
+        _hold(value)
+        return value
 
     def phone_hash(self, phone: str) -> str:
         """The same number gives the same hash with or without +91, spaces or hyphens."""

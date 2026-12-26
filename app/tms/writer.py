@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app import logs
 from app.tms.client import TmsClient, TmsError, backoff
 from app.tms.verify import returned, shows
 
@@ -77,6 +78,8 @@ async def create(conn, *, tenant_id, case_id, ndr_id, awb, action, body, decisio
     A UniqueViolation means another booking for this NDR is still unsettled.
     """
     await _one_at_a_time(conn, tenant_id, awb, action)
+    if action == "address":
+        logs.hold(body.get("line1"), body.get("landmark"))
     if action == "reattempt":
         live = await (await conn.execute(
             "SELECT id, body, status FROM tms_writes WHERE tenant_id=%s AND ndr_id=%s AND action='reattempt'"

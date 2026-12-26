@@ -10,6 +10,7 @@ from datetime import date, datetime
 
 from psycopg import errors
 
+from app import logs
 from app.agent import backup, cities, optout, privacy, replies
 from app.agent.understand import UNCLEAR
 from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address, carry_on
@@ -185,11 +186,14 @@ class Service:
         confirmed = await store.confirmed(self.pool, case)
         places = tuple(part for source in (case["draft"], confirmed.get("address", {}))
                        for part in (source.get("line1"), source.get("landmark")) if part)
-        return privacy.prepare(text, privacy.Case(
+        prepared = privacy.prepare(text, privacy.Case(
             case["reason_code"], stop_asked=stop_asked, pending=pending, asked=asked, draft_action=case["draft"].get("action"),
             address_confirmed=await store.address_confirmed(self.pool, case), closed=case["stage"] == "closed",
             customer_name=pii.get("name"), line1=pii.get("line1"),
             settled=bool(confirmed), places=places))
+        typed = (prepared.address.line1, prepared.address.landmark) if prepared.address else ()
+        logs.hold(*places, *typed)
+        return prepared
 
     async def _context(self, case) -> DecisionContext:
         saved = case["draft"]

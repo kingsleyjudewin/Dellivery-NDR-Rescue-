@@ -49,7 +49,7 @@ class World:
         self.numbers += 1
         awb = f"AWB{self.numbers:03d}"
         customer = {"name": "Test Customer", "phone": f"9{self.numbers:09d}", "preferred_language": "en"}
-        self.fake.add(awb, reason, customer=customer, **ndr)
+        self.fake.add(awb, reason, **({"customer": customer} | ndr))  # a test may give its own customer
         return awb
 
     def start(self, reason="CUSTOMER_NOT_REACHABLE", key=KEY, **ndr) -> str:
