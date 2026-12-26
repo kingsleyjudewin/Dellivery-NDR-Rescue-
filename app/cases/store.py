@@ -77,6 +77,13 @@ async def last_question(pool, case_id) -> str | None:
     return row["template"] if row else None
 
 
+async def stop_asked(pool, case) -> bool:
+    async with pool.connection() as conn:
+        return await _one(conn, "SELECT 1 AS x FROM messages m JOIN cases c ON c.id = m.case_id"
+                                " WHERE c.tenant_id=%s AND c.ndr_id=%s AND m.template='ask_stop'",
+                          (case["tenant_id"], case["ndr_id"])) is not None
+
+
 async def address_confirmed(pool, case) -> bool:
     async with pool.connection() as conn:
         return await _one(conn, "SELECT 1 AS x FROM tms_writes WHERE tenant_id=%s AND ndr_id=%s AND action='address'"

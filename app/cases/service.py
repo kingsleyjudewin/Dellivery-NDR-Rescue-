@@ -10,9 +10,9 @@ from datetime import date, datetime
 
 from psycopg import errors
 
-from app.agent import backup, cities, privacy, replies
+from app.agent import backup, cities, optout, privacy, replies
 from app.agent.understand import UNCLEAR
-from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address
+from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address, carry_on
 from app.cases import store
 from app.crypto import Crypto
 from app.tms import verify
@@ -26,7 +26,7 @@ CITY_LANGUAGE = {"chennai": "ta", "coimbatore": "ta", "bengaluru": "en", "hydera
                  "delhi": "hi", "jaipur": "hi", "lucknow": "hi", "mumbai": "hi", "patna": "hi"}  # 01
 ADDRESS_QUESTIONS = {"ask_address": "address", "ask_line1": "line1", "ask_landmark": "landmark",
                      "ask_pincode": "pincode", "pincode_not_served": "pincode", "ask_city": "city",
-                     "ask_day_slot": "day"}
+                     "ask_day_slot": "day", "ask_stop": "stop"}
 CONFIRMING = {"reattempt": "slot", "address": "address", "prepaid": "prepaid", "rto": "rto"}
 DONE = {"reattempt": "done_reattempt", "address": "done_address", "prepaid": "done_prepaid", "rto": "done_return"}
 CORRECTABLE = {"address": ("NOT_SERVICEABLE", "BAD_PINCODE"), "reattempt": ("SUNDAY", "BAD_DATE", "BAD_SLOT")}
@@ -135,16 +135,25 @@ class Service:
             else:
                 return await self._waiting(case, message_id)
         prepared = await self._prepare(case, text)
+        if prepared.ask_stop:
+            return await self._finish(case, message_id, [Reply("ask_stop")], case["draft"],
+                                      stage="closed" if case["stage"] == "closed" else _stay_at(case))
+        keeping = await store.last_question(self.pool, case["id"]) == "ask_stop"
         understanding, path = prepared.understanding, "rules"
         if understanding is None:
             understanding, path = await self._ask_model(case, prepared.masked, deadline)
             understanding = backup.cautious(understanding, prepared.masked)
+            if understanding.intent == "opt_out" and optout.classify(text) == "never":
+                understanding = backup.recognise(prepared.masked, case["stage"] == "awaiting_confirmation")
         await store.save_understanding(self.pool, case["id"], message_id, understanding.model_dump() | {"path": path})
         if understanding.language != "unknown" and understanding.language != case["language"]:
             await store.set_language(self.pool, case["id"], understanding.language)
             case["language"] = understanding.language
         if understanding.intent == "opt_out":
             return await self.opt_out(case, message_id, deadline)
+        if keeping and understanding.intent == "no":
+            case["address_check"] = case["draft"].get("address_check", "unchecked")
+            return await self._carry_out(case, message_id, carry_on(await self._context(case)), False, deadline)
         case, decision, tms_failed = await self._decide(case, understanding, prepared.address, deadline)
         return await self._carry_out(case, message_id, decision, tms_failed, deadline)
 
@@ -172,8 +181,9 @@ class Service:
         pii = self.crypto.decrypt(case["pii_enc"]) if case["pii_enc"] else {}
         asked = ADDRESS_QUESTIONS.get(await store.last_question(self.pool, case["id"]))
         pending = CONFIRMING.get(case["draft"].get("action")) if case["stage"] == "awaiting_confirmation" else None
+        stop_asked = await store.stop_asked(self.pool, case)
         return privacy.prepare(text, privacy.Case(
-            case["reason_code"], pending=pending, asked=asked, draft_action=case["draft"].get("action"),
+            case["reason_code"], stop_asked=stop_asked, pending=pending, asked=asked, draft_action=case["draft"].get("action"),
             address_confirmed=await store.address_confirmed(self.pool, case), closed=case["stage"] == "closed",
             customer_name=pii.get("name"), line1=pii.get("line1"),
             settled=bool(await store.confirmed(self.pool, case))))
@@ -373,6 +383,10 @@ def _body(case: dict, draft: Draft) -> dict:
     if draft.action == "prepaid":
         return {"mode": "prepaid"}
     return {"reason": "customer request"}
+
+
+def _stay_at(case: dict) -> str:
+    return "awaiting_customer" if case["stage"] == "new" else case["stage"]
 
 
 def deadline_in(seconds: float) -> float:

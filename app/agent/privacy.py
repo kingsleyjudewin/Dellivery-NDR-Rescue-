@@ -6,7 +6,7 @@ reaching the LLM. It does not remove it: see "Limits of redaction" there.
 import re
 from dataclasses import dataclass
 
-from app.agent import cities
+from app.agent import cities, optout
 from app.agent.address import (VOCAB, AddressParts, has_address_signal, has_phrase, is_phrase, normalise,
                                made_of, parse_address, phrases)
 from app.agent.rules import Understanding
@@ -28,7 +28,8 @@ class Case:
 
     reason_code: str
     pending: str | None = None       # what we asked the customer to confirm
-    asked: str | None = None         # line1, landmark, pincode, or address for all three
+    asked: str | None = None         # line1, landmark, pincode, address for all three, day, or stop
+    stop_asked: bool = False         # "should we stop?" has been asked; it is asked once
     draft_action: str | None = None
     address_confirmed: bool = False
     closed: bool = False
@@ -49,12 +50,18 @@ class Prepared:
     understanding: Understanding | None = None
     address: AddressParts | None = None
     masked: str | None = None
+    ask_stop: bool = False    # unclear whether they want us to stop: ask, do nothing else
 
 
 def prepare(text: str, case: Case) -> Prepared:
     text = normalise(text)
-    if is_phrase(text, phrases("opt_out_exact")) or has_phrase(text, phrases("opt_out_phrases")):
+    verdict = optout.classify(text)
+    if verdict == "yes" or (case.asked == "stop" and made_of(text, [*phrases("yes"), "stop"])):
         return _local(text, "opt_out")
+    if verdict == "ask" and not case.stop_asked:
+        return Prepared(ask_stop=True)
+    if case.asked == "stop" and made_of(text, phrases("no")):
+        return _local(text, "no")
     for answer in ("yes", "no"):
         if is_phrase(text, phrases(answer)):
             if case.pending:

@@ -350,6 +350,14 @@ def _abuse(understanding: Understanding, context: DecisionContext) -> Decision:
     return _result(context, "polite_close", stage="closed", outcome="closed_politely")
 
 
+def carry_on(context: DecisionContext) -> Decision:
+    """They do not want us to stop: repeat the question that was open. A closed case needs nothing."""
+    if context.stage == "closed":
+        return _result(context, stage="closed")
+    question, draft = _open_question(context)
+    return _result(context, question, draft=draft)
+
+
 def _open_question(context: DecisionContext) -> tuple[Reply, Draft]:
     """The question the customer still has to answer."""
     draft = context.draft

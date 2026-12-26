@@ -27,10 +27,10 @@ language_words:
   ta: ["இல்லை", "தவறு", "இல்லை தவறு", "illa", "illai", "thappu"]
 
 opt_out_exact:
-  en: ["stop"]
-  hi: ["स्टॉप"]
-  hinglish: ["stop"]
-  ta: ["ஸ்டாப்"]
+  en: ["stop", "stop it", "stop this", "stop now", "please stop", "stop please", "pls stop"]
+  hi: ["स्टॉप", "बंद करो", "बंद कीजिए"]
+  hinglish: ["stop", "band karo", "band kijiye", "please band karo"]
+  ta: ["ஸ்டாப்", "நிறுத்துங்க", "நிறுத்துங்கள்", "niruthunga"]
 
 opt_out_phrases:
   en: ["stop messaging", "stop sending messages", "do not message me", "dont message me", "unsubscribe"]
@@ -201,3 +201,16 @@ ask_where:
   hi: ["किस पते", "कौन सा पता", "कहाँ डिलीवर"]
   hinglish: ["kis address", "kaunsa address", "konsa address", "kis pate", "kahan deliver"]
   ta: ["எந்த முகவரி", "எந்த விலாசம்", "endha address", "entha address", "enga deliver"]
+
+# 26 Dec 2026, audit fixes. Tamil awaits the reviewer; Hindi and Hinglish not reviewed.
+# Beside these, app/agent/optout.py holds the sentence patterns.
+opt_out_unsure:
+  en: ["leave me alone", "dont disturb", "do not disturb", "stop disturbing", "stop bothering"]
+  hi: ["परेशान मत कीजिए", "तंग मत करो"]
+  hinglish: ["pareshan mat karo", "tang mat karo", "disturb mat karo"]
+  ta: ["தொந்தரவு பண்ணாதீங்க", "தொந்தரவு செய்யாதீர்கள்", "thontharavu pannatheenga", "disturb pannatheenga"]
+delivery_words:
+  en: ["deliver", "delivery", "send it", "bring it", "come"]
+  hi: ["डिलीवर", "डिलीवरी", "भेज दो", "आ जाओ"]
+  hinglish: ["deliver", "delivery", "bhej do", "le aao", "aana"]
+  ta: ["டெலிவரி", "கொண்டு வாங்க", "delivery", "vaanga"]

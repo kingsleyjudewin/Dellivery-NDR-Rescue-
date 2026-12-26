@@ -337,3 +337,8 @@ ask_city:
   hi: "यह पिनकोड किस शहर का है?"
   hinglish: "Yeh pincode kis city ka hai?"
   ta: "இந்த பின்கோடு எந்த நகரத்தில் உள்ளது?"
+ask_stop:
+  en: "Should we stop messaging you?"
+  hi: "क्या हम आपको मैसेज भेजना बंद कर दें?"
+  hinglish: "Kya hum aapko message bhejna band kar dein?"
+  ta: "உங்களுக்கு மெசேஜ் அனுப்புவதை நிறுத்தட்டுமா?"

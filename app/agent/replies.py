@@ -12,7 +12,7 @@ LANGUAGES = ("en", "hi", "hinglish", "ta")
 _REQUIRED = {
     (): "ask_day_slot ask_day ask_slot ask_address ask_line1 ask_landmark ask_pincode ask_city ask_cod ask_refused "
         "confirm_prepaid confirm_return confirm_not_ordered done_address done_prepaid done_return done_opt_out "
-        "write_unknown no_offer to_desk unclear ask_change being_returned no_booking address_unchanged "
+        "write_unknown no_offer to_desk unclear ask_change ask_stop being_returned no_booking address_unchanged "
         "why_CUSTOMER_NOT_REACHABLE why_FUTURE_DELIVERY_REQUESTED why_ADDRESS_ISSUE why_CUSTOMER_REFUSED "
         "why_COD_NOT_READY weekday_mon weekday_tue weekday_wed weekday_thu weekday_fri weekday_sat weekday_sun "
         "month_1 month_2 month_3 month_4 month_5 month_6 month_7 month_8 month_9 month_10 month_11 month_12 "
