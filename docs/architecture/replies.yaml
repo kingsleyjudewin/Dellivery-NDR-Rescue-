@@ -308,3 +308,10 @@ slot_evening:
   hi: "शाम"
   hinglish: "shaam"
   ta: "மாலை"
+
+# 26 Dec 2026, audit fixes. Tamil awaits the reviewer.
+being_returned:
+  en: "This order is being returned. Our team will help you with it."
+  hi: "यह ऑर्डर वापस भेजा जा रहा है। हमारी टीम इसमें आपकी मदद करेगी।"
+  hinglish: "Yeh order wapas bheja ja raha hai. Hamari team isme aapki madad karegi."
+  ta: "இந்த ஆர்டர் திருப்பி அனுப்பப்படுகிறது. இது குறித்து எங்கள் குழு உங்களுக்கு உதவும்."

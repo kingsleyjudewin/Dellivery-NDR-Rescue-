@@ -8,7 +8,7 @@ export const LANGUAGES: Record<string, string> = { en: "English", hi: "Hindi", h
 const HANDOFFS: Record<string, string> = {
   wants_human: "asked for a person", abuse: "abusive message", unclear: "not understood", deny_order: "says not ordered",
   wants_offer: "asked for an offer", no_reply: "no reply", write_rejected: "TMS refused the change",
-  write_review: "write needs review", booking_unsettled: "earlier booking unsettled", after_close: "wrote after closing",
+  write_review: "write needs review", booking_unsettled: "earlier booking unsettled", after_close: "wrote after closing", returned: "order is being returned",
   unknown_reason: "unknown NDR reason", outside_window_requests: "wants a date too far ahead",
   pincode_refusals: "pincode not served", taken_over: "taken over",
 };

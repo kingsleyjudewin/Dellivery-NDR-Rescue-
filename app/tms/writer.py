@@ -14,10 +14,38 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.tms.client import TmsClient, TmsError, backoff
-from app.tms.verify import shows
+from app.tms.verify import returned, shows
 
 SENDING = ("pending", "unknown")
 READ_BACK_WAITS = (0, 5, 30)
+GUARDED = ("reattempt", "address", "prepaid")  # never sent for a returned shipment
+RETURNED = "RETURNED"  # our own error code: nothing was refused by the TMS
+
+
+class ReturnHeld(Exception):
+    """A return is accepted, unanswered or under review: the shipment takes no other change."""
+
+
+class Unsettled(Exception):
+    """A change is still on its way, so a return cannot be saved beside it."""
+
+
+async def return_held(conn, tenant_id: str, awb: str) -> bool:
+    return await (await conn.execute("SELECT 1 FROM tms_writes WHERE tenant_id=%s AND awb=%s AND action='rto'"
+                                     " AND status <> 'rejected'", (tenant_id, awb))).fetchone() is not None
+
+
+async def _one_at_a_time(conn, tenant_id: str, awb: str, action: str) -> None:
+    """Held until the transaction ends, so a return and a change cannot both pass the check."""
+    if action not in (*GUARDED, "rto"):
+        return
+    await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{tenant_id}:{awb}",))
+    if action != "rto":
+        if await return_held(conn, tenant_id, awb):
+            raise ReturnHeld()
+    elif await (await conn.execute("SELECT 1 FROM tms_writes WHERE tenant_id=%s AND awb=%s AND action = ANY(%s)"
+                                   " AND status IN ('pending','unknown')", (tenant_id, awb, list(GUARDED)))).fetchone():
+        raise Unsettled()
 
 
 @dataclass(frozen=True)
@@ -47,6 +75,7 @@ async def create(conn, *, tenant_id, case_id, ndr_id, awb, action, body, decisio
     Returns the id of the live booking instead if it already holds exactly this date and slot.
     A UniqueViolation means another booking for this NDR is still unsettled.
     """
+    await _one_at_a_time(conn, tenant_id, awb, action)
     if action == "reattempt":
         live = await (await conn.execute(
             "SELECT id, body, status FROM tms_writes WHERE tenant_id=%s AND ndr_id=%s AND action='reattempt'"
@@ -77,6 +106,14 @@ class Writer:
         while write["status"] in SENDING:
             if write["status"] == "unknown" and write["action"] == "reattempt" and not self.keys_dedupe:
                 return await self._settle_by_reading(tms, write, deadline)  # never resend: it could book twice
+            if write["action"] in GUARDED:
+                gone = await self._returned(tms, write, deadline)
+                if gone is None:
+                    break  # the shipment could not be read: nothing is sent blind
+                if gone:
+                    await self._block(write)
+                    write = await self._load(write_id)
+                    break
             wait = await self._send_once(tms, write, deadline)
             write = await self._load(write_id)
             if wait is None:
@@ -91,7 +128,28 @@ class Writer:
         write = await self._load(write_id)
         if write["status"] in ("pending", "unknown", "acknowledged"):
             await self._release(write_id)
-        return Result(write["status"], write["last_error"] or "" if write["status"] == "rejected" else "")
+        error = write["last_error"] or ""
+        return Result(write["status"], error if write["status"] == "rejected" or error == RETURNED else "")
+
+    async def _returned(self, tms, write, deadline) -> bool | None:
+        """From our own records, then a fresh read. None if the TMS did not answer."""
+        async with self.pool.connection() as conn:
+            if await return_held(conn, write["tenant_id"], write["awb"]):
+                return True
+        try:
+            shipment = await tms.get_shipment(write["awb"], deadline)
+        except TmsError:
+            return None
+        return returned(shipment)
+
+    async def _block(self, write) -> None:
+        """Never sent is refused outright; one that may have been sent is for the desk to check."""
+        status = "rejected" if write["status"] == "pending" else "manual_review"
+        async with self.pool.connection() as conn, conn.transaction():
+            await conn.execute("UPDATE tms_writes SET status=%s, last_error=%s, updated_at=now() WHERE id=%s",
+                               (status, RETURNED, write["id"]))
+            await add_event(conn, write["case_id"], "write_blocked", {"write_id": str(write["id"]),
+                                                                     "action": write["action"], "why": "returned"})
 
     async def _send_once(self, tms, write, deadline) -> float | None:
         """Returns None when there is nothing to retry, else the seconds to wait (0: use backoff)."""

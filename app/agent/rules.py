@@ -63,7 +63,7 @@ class DecisionContext:
     draft: Draft = Draft()
     pending: str | None = None  # slot, address, prepaid or rto, while awaiting a yes
     address_check: str = "unchecked"  # unchecked, served or not_served
-    shipment_check: str = "unchecked"  # unchecked, allows_change or blocks_change
+    shipment_check: str = "unchecked"  # unchecked, allows_change, blocks_change or returned
     unclear_count: int = 0
     pincode_refusals: int = 0
     outside_window_requests: int = 0
@@ -328,4 +328,6 @@ def _closed(understanding: Understanding, context: DecisionContext) -> Decision:
             return _result(context, action=Action("check_shipment"))
         if context.shipment_check == "allows_change":
             return _result(context, action=Action("new_case"))
+        if context.shipment_check == "returned":
+            return _result(context, "being_returned", action=Action("hand_off", "returned", intent))
     return _result(context, "to_desk", action=Action("hand_off", "after_close", intent))

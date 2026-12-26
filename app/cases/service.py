@@ -16,8 +16,9 @@ from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KN
 from app.cases import store
 from app.crypto import Crypto
 from app.tms import verify
+from app.tms.verify import returned
 from app.tms.client import TmsClient, TmsError
-from app.tms.writer import Writer
+from app.tms.writer import RETURNED, ReturnHeld, Unsettled, Writer
 
 log = logging.getLogger("app.cases")
 
@@ -54,13 +55,14 @@ class Service:
         ndr = await tms.get_ndr(awb, deadline)
         if ndr is None:
             raise NotFound()
-        return await self._open(tenant_id, ndr)
+        return await self._open(tenant_id, ndr, tms, deadline)
 
     async def contact(self, tenant_id: str, ndr: dict) -> None:
         """First message for an NDR the worker found."""
-        await self._open(tenant_id, ndr)
+        tms = await (self.background or self.tms_for)(tenant_id)
+        await self._open(tenant_id, ndr, tms, deadline_in(10))
 
-    async def _open(self, tenant_id: str, ndr: dict) -> tuple[str, list[str]]:
+    async def _open(self, tenant_id: str, ndr: dict, tms: TmsClient, deadline: float) -> tuple[str, list[str]]:
         customer = ndr.get("customer") or {}
         pii = {"name": customer.get("name"), "phone": customer.get("phone"),
                "line1": (ndr.get("address") or {}).get("line1")}
@@ -71,16 +73,22 @@ class Service:
         question = FIRST_QUESTION.get(ndr["reason_code"], "ask_day_slot")
         opening = [("opening", replies.render("opening", language, {"brand": ndr.get("brand", "")})),
                    (question, replies.render(question, language))]
+        handoff = None if known else "unknown_reason"
+        if returned(await tms.get_shipment(ndr["awb"], deadline)) or await store.return_held(self.pool, tenant_id, ndr["awb"]):
+            opening = [("being_returned", replies.render("being_returned", language))]
+            handoff = "returned"
         case_id, messages = await store.start(
             self.pool, tenant_id, ndr, phone_hash=self.crypto.phone_hash(customer.get("phone") or ""),
             pii_enc=self.crypto.encrypt(pii), language=language, opening=opening,
-            handoff=None if known else "unknown_reason")
+            handoff=handoff)
         return str(case_id), messages
 
     # ---- work the worker finishes ----
 
     async def settle(self, case: dict, write: dict | None) -> None:
         """A write finished after its request ended: tell the customer and close, or hand to the desk."""
+        if write and write.get("last_error") == RETURNED:
+            return await self._being_returned(case, None, case["draft"])
         if write and write["status"] in ("acknowledged", "verified"):
             action = write["action"]
             params = {"date": date.fromisoformat(write["body"]["date"]), "slot": write["body"]["slot"]} \
@@ -184,7 +192,8 @@ class Service:
                     tms = await self.tms_for(case["tenant_id"])
                     shipment = await tms.get_shipment(case["awb"], deadline)
                     allowed = shipment is not None and verify.allows_change(shipment)
-                    context = replace(context, shipment_check="allows_change" if allowed else "blocks_change")
+                    check = "allows_change" if allowed else "returned" if returned(shipment) else "blocks_change"
+                    context = replace(context, shipment_check=check)
                     await store.note(self.pool, case["id"], "information_checked", {"allows_change": allowed})
                 elif kind == "new_case":
                     case = await store.open_linked(self.pool, case)
@@ -223,7 +232,9 @@ class Service:
         action = draft.action
         try:
             begun = await store.begin_write(self.pool, case, action=action, body=_body(case, draft), draft=saved)
-        except errors.UniqueViolation:  # an earlier booking is still unsettled
+        except ReturnHeld:
+            return await self._being_returned(case, message_id, saved)
+        except (errors.UniqueViolation, Unsettled):  # an earlier change is still unsettled
             return await self._finish(case, message_id, [Reply("write_unknown")], saved,
                                       stage=case["stage"], handoff="booking_unsettled")
         if begun is None:
@@ -234,6 +245,8 @@ class Service:
         if result.status in ("acknowledged", "verified"):
             done = Reply(DONE[action], {"date": draft.date, "slot": draft.slot} if action == "reattempt" else {})
             return await self._finish(case, message_id, [done], saved, stage="closed", outcome=action)
+        if result.error == RETURNED:
+            return await self._being_returned(case, message_id, saved)
         if result.status in ("pending", "unknown"):
             return await self._finish(case, message_id, [Reply("write_unknown")], saved, stage="executing")
         if result.status == "rejected" and result.error in CORRECTABLE.get(action, ()):
@@ -245,6 +258,10 @@ class Service:
             return await self._finish(case, message_id, [reply], saved, stage="awaiting_customer")
         reason = "write_rejected" if result.status == "rejected" else "write_review"
         return await self._finish(case, message_id, [Reply("to_desk")], saved, stage="executing", handoff=reason)
+
+    async def _being_returned(self, case, message_id, draft) -> list[str]:
+        return await self._finish(case, message_id, [Reply("being_returned")], draft, stage="executing",
+                                  handoff="returned")
 
     async def _finish(self, case, message_id, wanted, draft, *, stage, outcome=None, handoff=None) -> list[str]:
         messages = self.render(case, wanted)

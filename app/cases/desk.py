@@ -9,8 +9,11 @@ from app.agent.dates import fit_date
 from app.cases import store
 from app.cases.service import Service
 from app.tms.client import TmsError
+from app.tms.verify import returned
+from app.tms.writer import GUARDED, ReturnHeld, Unsettled
 
 WRITE_SECONDS = 20
+BEING_RETURNED = "This order is being returned. No booking, address or payment change can be made."
 SHIPMENT_CACHE_SECONDS = 60
 
 
@@ -75,10 +78,19 @@ class Desk:
             if not sent:
                 raise Refused("The customer had already opted out.")
             return sent[-1]
+        if action in GUARDED:
+            try:
+                shipment = await tms.get_shipment(case["awb"], deadline)
+            except TmsError:
+                raise Refused("The shipment could not be checked. Try again.") from None
+            if returned(shipment):
+                raise Refused(BEING_RETURNED)
         body = await self._checked_body(case, action, values, tms, deadline)
         try:
             write_id = await store.operator_write(self.pool, row["id"], operator, action, body)
-        except errors.UniqueViolation:
+        except ReturnHeld:
+            raise Refused(BEING_RETURNED) from None
+        except (errors.UniqueViolation, Unsettled):
             raise Refused("An earlier booking is still unsettled. Wait for it to finish.") from None
         if write_id is None:
             raise Refused("Not allowed now: the case is closed or the customer opted out.")

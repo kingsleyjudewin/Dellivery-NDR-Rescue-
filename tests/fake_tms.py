@@ -134,6 +134,14 @@ class FakeTms:
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):  # the writer reads the shipment before it sends
+                status, data, _ = fake.handle(self.command, self.path, {k.lower(): v for k, v in self.headers.items()}, b"")
+                payload = json.dumps(data).encode()
+                self.send_response(status)
+                self.send_header("content-length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
             def do_POST(self):
                 content = self.rfile.read(int(self.headers["content-length"]))
                 headers = {k.lower(): v for k, v in self.headers.items()}

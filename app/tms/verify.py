@@ -19,6 +19,11 @@ def shows(action: str, body: dict, shipment: dict) -> bool:
     raise ValueError(action)
 
 
+def returned(shipment: dict | None) -> bool:
+    """Going back to the sender, or in any state we have not seen: no change is made to it."""
+    return shipment is None or shipment.get("status") not in OPEN_STATUSES
+
+
 def allows_change(shipment: dict) -> bool:
     """The TMS would accept changes even after a return, so this check is ours."""
     return shipment.get("status") in OPEN_STATUSES and not shipment.get("opted_out")

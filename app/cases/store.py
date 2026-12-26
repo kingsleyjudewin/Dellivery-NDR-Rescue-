@@ -9,6 +9,7 @@ import uuid
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app.tms import writer
 from app.tms.writer import create as create_write
 
 LEASE_SECONDS = 90
@@ -111,6 +112,11 @@ async def opted_out(conn, tenant_id: str, awb: str, phone_hash: str) -> bool:
 async def is_opted_out(pool, case) -> bool:
     async with pool.connection() as conn:
         return await opted_out(conn, case["tenant_id"], case["awb"], case["phone_hash"])
+
+
+async def return_held(pool, tenant_id: str, awb: str) -> bool:
+    async with pool.connection() as conn:
+        return await writer.return_held(conn, tenant_id, awb)
 
 
 # ---- the customer's message ----
@@ -322,9 +328,13 @@ async def start(pool, tenant_id: str, ndr: dict, *, phone_hash: str, pii_enc: by
         last = await _one(conn, """SELECT * FROM cases c WHERE tenant_id=%s AND ndr_id=%s AND NOT EXISTS
                                    (SELECT 1 FROM cases n WHERE n.previous_case_id = c.id)""", (tenant_id, ndr["ndr_id"]))
         stopped = await opted_out(conn, tenant_id, ndr["awb"], phone_hash)
+        returning = handoff == "returned"
+        if last and returning and last["handoff_reason"] == "returned":  # already told
+            rows = await _all(conn, "SELECT body FROM messages WHERE case_id=%s AND sender='agent' ORDER BY id", (last["id"],))
+            return last["id"], [r["body"] for r in rows]
         if last and last["stage"] != "closed":
             replied = await _one(conn, "SELECT 1 AS x FROM messages WHERE case_id=%s AND sender='customer'", (last["id"],))
-            if not replied and not stopped:
+            if not replied and not stopped and not returning:
                 rows = await _all(conn, "SELECT body FROM messages WHERE case_id=%s AND sender='agent' ORDER BY id", (last["id"],))
                 return last["id"], [r["body"] for r in rows]
             assert await advance(conn, last["id"], last["stage"], "closed", last["version"],
