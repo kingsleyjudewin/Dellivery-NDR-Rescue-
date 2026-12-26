@@ -190,6 +190,7 @@ address_words:
        "தோட்டம்", "காம்பவுண்ட்", "காலனி", "அபார்ட்மெண்ட்", "குடியிருப்பு", "டவர்", "என்கிளேவ்", "லேஅவுட்", "இல்லம்", "நிவாஸ்", "புரம்", "பாளையம்"]
 
 # Questions about a result already confirmed. Used only once something has been confirmed.
+# Tamil words approved by a native speaker on 26 Dec 2026; Hindi and Hinglish not reviewed.
 ask_when:
   en: ["when will it come", "when will it arrive", "when is it coming", "when will you come", "what time", "when is the delivery", "which day is it", "when will i get it"]
   hi: ["कब आएगा", "कब आएंगे", "कितने बजे", "कब मिलेगा", "कब डिलीवरी"]

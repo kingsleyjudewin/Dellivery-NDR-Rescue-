@@ -309,7 +309,7 @@ slot_evening:
   hinglish: "shaam"
   ta: "மாலை"
 
-# 26 Dec 2026, audit fixes. Tamil awaits the reviewer.
+# 26 Dec 2026, audit fixes. Tamil reviewed and approved by a native speaker on 26 Dec 2026; Hindi and Hinglish not reviewed.
 being_returned:
   en: "This order is being returned. Our team will help you with it."
   hi: "यह ऑर्डर वापस भेजा जा रहा है। हमारी टीम इसमें आपकी मदद करेगी।"
