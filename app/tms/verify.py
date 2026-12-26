@@ -20,8 +20,11 @@ def shows(action: str, body: dict, shipment: dict) -> bool:
 
 
 def returned(shipment: dict | None) -> bool:
-    """Going back to the sender, or in any state we have not seen: no change is made to it."""
-    return shipment is None or shipment.get("status") not in OPEN_STATUSES
+    """Going back to the sender, or in any state we have not seen: no change is made to it.
+
+    An AWB the TMS does not know is not a return, and the customer is not told it is one.
+    """
+    return shipment is not None and shipment.get("status") not in OPEN_STATUSES
 
 
 def allows_change(shipment: dict) -> bool:

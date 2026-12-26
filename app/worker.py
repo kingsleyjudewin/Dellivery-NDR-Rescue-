@@ -16,7 +16,7 @@ from app.agent.rules import Reply
 from app.cases import store
 from app.cases.service import Service
 from app.config import Settings
-from app.tms.client import TmsError
+from app.tms.client import TmsError, TmsKeyRefused
 
 log = logging.getLogger("app.worker")
 
@@ -258,7 +258,12 @@ class Worker:
             " AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.tenant_id=n.tenant_id AND c.ndr_id=n.ndr_id)"
             " ORDER BY attempt_no DESC NULLS LAST, attempted_at LIMIT %s", (self.tenant, not brands, brands, room))
         for row in waiting:
-            await self.service.contact(self.tenant, self._as_ndr(row))
+            try:
+                await self.service.contact(self.tenant, self._as_ndr(row))
+            except TmsKeyRefused:
+                raise
+            except TmsError as error:  # this one waits for the next round; the others do not
+                log.warning("contact: TMS %s", type(error).__name__)
 
     def _as_ndr(self, row: dict) -> dict:
         """A stored row in the shape the TMS sends."""

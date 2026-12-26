@@ -9,6 +9,7 @@ from app.tms.writer import create
 from tests.desk_world import desk_world
 from tests.service_world import label
 from tests.test_service import run
+from tests.test_worker import worker_for
 
 ADDRESS = "Flat 4B, MG Road, near Metro Station, 560038"
 
@@ -107,3 +108,29 @@ def test_the_desk_cannot_change_a_returned_shipment(empty_database, monkeypatch)
         answer = world.desk(case, "actions", {"action": "reattempt", "date": day.isoformat(), "slot": "evening"})
         assert answer.status_code == 409 and "returned" in answer.json()["error"]["message"]
         assert not [c for c in world.fake.calls if c[0] == "POST"]
+
+
+def test_one_shipment_the_tms_cannot_show_does_not_stop_the_others_being_contacted(empty_database):
+    async def scenario(w):
+        worker, _clock = worker_for(w, max_open_cases=50)
+        w.fake.add("AWB1", attempt_no=2)  # first in the queue
+        w.fake.add("AWB2")
+        answer = w.fake._apply
+        w.fake._apply = lambda method, path, *rest: (
+            (400, {"error": {"code": "BAD_REQUEST", "message": "unreadable"}}) if path == ["shipments", "AWB1"]
+            else answer(method, path, *rest))
+        await worker.sweep()
+        await worker.contact()
+        assert await w.rows("SELECT awb FROM cases") == [("AWB2",)]
+
+    run(empty_database, scenario)
+
+
+def test_an_awb_the_tms_does_not_know_is_not_called_a_return(empty_database):
+    async def scenario(w):
+        w.fake.add("AWB1")
+        del w.fake.shipments["AWB1"]
+        _case, opening = await w.start("AWB1")
+        assert said("being_returned") not in opening and len(opening) == 2
+
+    run(empty_database, scenario)
