@@ -1,6 +1,6 @@
 /** The design system's components. Pages are built from these (docs/design-system.md). */
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, CircleAlert, LayoutGrid, Menu, Package, Search, X } from "lucide-react";
+import { BarChart3, CircleAlert, LayoutGrid, LogOut, Menu, Package, Search, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Metrics } from "./api";
 import { time, type Tone } from "./labels";
@@ -170,6 +170,13 @@ function SearchBox() {
   );
 }
 
+/** Ends the session on the server, then shows the sign-in page. The reload drops every cached case. */
+async function signOut() {
+  await api("/api/desk/logout", {});
+  localStorage.removeItem("operator"); // the key main.tsx reads
+  window.location.assign("/desk");
+}
+
 export function Shell({ title, crumb, children }: { title: string; crumb?: ReactNode; children: ReactNode }) {
   const operator = useContext(Operator);
   const [menu, setMenu] = useState(false);
@@ -197,6 +204,9 @@ export function Shell({ title, crumb, children }: { title: string; crumb?: React
           <span aria-hidden className="grid size-7 place-items-center rounded-full bg-ink text-meta font-semibold text-white">{operator.slice(0, 1).toUpperCase()}</span>
           <span className="hidden max-w-28 truncate text-support font-medium sm:block">{operator}</span>
         </span>
+        <button className="p-1 text-stone hover:text-ink" aria-label="Sign out" title="Sign out" onClick={signOut}>
+          <LogOut size={16} strokeWidth={1.75} aria-hidden />
+        </button>
       </header>
       <main className="mx-auto max-w-[96rem] px-4 py-6 sm:px-6 lg:px-8">{children}</main>
     </div>

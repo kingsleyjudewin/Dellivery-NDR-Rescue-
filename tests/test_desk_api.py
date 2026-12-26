@@ -1,9 +1,11 @@
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 
+from app.api import links
 from tests.desk_world import KEY, conforms, desk_world, response_schema
 
 ADDRESS = "Flat 4B, Rose Apartments, near City Park, 560038"
@@ -37,6 +39,24 @@ def test_the_login_cookie_is_signed_http_only_and_limited(world):
     check(response, "/api/desk/login", "post")
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "max-age=43200" in cookie
+
+
+def test_logout_clears_the_cookie(world):
+    world.login()
+    assert world.client.get("/api/desk/cases").status_code == 200
+    response = world.client.post("/api/desk/logout")
+    check(response, "/api/desk/logout", "post")
+    assert world.client.get("/api/desk/cases").status_code == 401
+
+
+def test_an_expired_session_is_refused(world, monkeypatch):
+    world.login()
+    session = {"cookie": f"desk={world.client.cookies['desk']}"}
+    world.client.cookies.clear()
+    signed_in = time.time()
+    for hours, expected in ((links.DESK_HOURS - 0.1, 200), (links.DESK_HOURS + 0.1, 401)):
+        monkeypatch.setattr(links, "time", SimpleNamespace(time=lambda: signed_in + hours * 3600))
+        assert world.client.get("/api/desk/cases", headers=session).status_code == expected
 
 
 def test_the_desk_is_off_without_its_password(empty_database, monkeypatch):

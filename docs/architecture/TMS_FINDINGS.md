@@ -64,3 +64,12 @@ The 200 seeded NDRs read had 200 different phone numbers. `POST /v1/sandbox/ndr`
 time**. Suppression after STOP is by phone, as designed, so after one STOP on a key every NDR later created on
 that key starts with no messages. Test STOP last, or on its own key.
 
+
+## Sandbox outage seen on 26 Dec 2026 (from about 16:15 IST)
+| Call | Result |
+|---|---|
+| `POST /v1/sandbox/ndr` | `500 {"error":{"code":"INTERNAL","message":"Unexpected error"}}` on all five test keys, with a full, partial or empty body; still failing over the following minutes |
+| `POST /v1/sandbox/tenants` | the same 500 |
+| `GET /v1/ndr` | 200 |
+
+The live test therefore used pre-loaded NDRs on existing keys instead of newly created ones.

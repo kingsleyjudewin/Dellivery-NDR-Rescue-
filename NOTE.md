@@ -9,6 +9,11 @@ proves that a parcel reached anyone. I cannot yet measure your RTO or re-attempt
 - A booking is saved before it is sent and retried with the same key, so a lost answer does not book twice.
 - One reminder, then your desk. Your team sees every conversation, can take over, act and close.
 
+## Pilot setting: two brands
+The live app contacts customers of **The Souled Store and Bombay Shaving Co** only (`PILOT_BRANDS`), so your desk
+queue stays usable. Cases handed to the desk no longer count towards the 50 the agent holds, so the queue can grow.
+Removing the setting covers every brand. The evaluation endpoints accept any brand either way.
+
 ## What is not done
 - **No message reaches a phone.** Customers use a web chat link; there is no WhatsApp or SMS connection.
 - Free hosting: **new NDRs are not picked up while nobody is using the app**, so "within 30 minutes" is not met.
@@ -19,7 +24,7 @@ proves that a parcel reached anyone. I cannot yet measure your RTO or re-attempt
 | Said | Also said | What I did |
 |---|---|---|
 | Reach every customer within 30 minutes | 473 of 2,000 sample failures fall between midnight and 6 AM | No quiet hours unless you set them |
-| Reach every customer | The TMS allows 30 calls a minute per key, and drops webhooks | Poll the TMS; contact second attempts first, 50 cases open at most |
+| Reach every customer | The TMS allows 30 calls a minute per key, and drops webhooks | Poll the TMS; contact second attempts first, at most 50 cases with the agent at once |
 | Success: fewer returns, more delivered re-attempts | The sandbox reports no delivery | Count "rescues booked" and call them that |
 
 ## Cost per rescued shipment: estimate ₹0.92

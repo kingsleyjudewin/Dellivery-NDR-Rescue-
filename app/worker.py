@@ -228,13 +228,16 @@ class Worker:
             self.swept_once, self.next_sweep = True, self.now() + SWEEP_PAUSE
 
     async def contact(self) -> None:
-        """Open cases for new NDRs, second attempts first, never more than MAX_OPEN_CASES at once.
+        """Open cases for new NDRs, second attempts first, never more than MAX_OPEN_CASES held by the agent.
+
+        Cases the desk owns do not count: silent customers must not stop new ones being contacted.
 
         Waits for one full sweep, so that "second attempts first" holds across all pages.
         """
         if not self.swept_once or self._quiet():
             return
-        open_cases = await self._rows("SELECT count(*) AS n FROM cases WHERE tenant_id=%s AND stage <> 'closed'", (self.tenant,))
+        open_cases = await self._rows("SELECT count(*) AS n FROM cases WHERE tenant_id=%s AND stage <> 'closed' AND owner='agent'",
+                                     (self.tenant,))
         room = min(self.settings.max_open_cases - open_cases[0]["n"], 5)
         if room <= 0:
             return

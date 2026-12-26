@@ -606,6 +606,23 @@ paths:
           format: uuid
       security:
       - deskCookie: []
+  /api/desk/logout:
+    post:
+      operationId: logout
+      tags:
+      - desk
+      responses:
+        '200':
+          description: OK. The desk cookie is cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
   /api/desk/metrics:
     get:
       operationId: metrics

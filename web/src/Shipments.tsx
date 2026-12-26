@@ -116,7 +116,7 @@ export function Shipments() {
         {view === "needs_you" ? "Cases the agent has handed to a person." : "Failed deliveries, second attempts first."}
       </PageHead>
       <div className="card overflow-hidden">
-        <div role="tablist" aria-label="View" className="flex gap-1 overflow-x-auto border-b border-line px-2">
+        <div role="tablist" aria-label="View" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-2 [scrollbar-width:none]">
           {TABS.map(([key, label]) => (
             <button key={key} role="tab" aria-selected={view === key} onClick={() => set("view", key)}
               className={`-mb-px h-10 whitespace-nowrap border-b-2 px-3 font-medium transition-colors ${view === key ? "border-ink text-ink" : "border-transparent text-stone hover:text-ink"}`}>

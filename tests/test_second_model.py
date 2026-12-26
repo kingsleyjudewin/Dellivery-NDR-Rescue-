@@ -39,12 +39,12 @@ def converse(url, monkeypatch, groq_status, key="fake-groq-key"):
 
 def test_groq_answers_when_gemini_fails(empty_database, monkeypatch):
     reply, path, seen = converse(empty_database, monkeypatch, 200)
-    assert path == ["groq"] and reply[0].endswith("Is that correct?") and seen[-1] == "api.groq.com"
+    assert path == ["groq"] and "December, evening" in reply[0] and seen[-1] == "api.groq.com"
 
 
 def test_the_word_list_is_used_when_both_fail(empty_database, monkeypatch):
     reply, path, seen = converse(empty_database, monkeypatch, 503)
-    assert path == ["backup"] and reply[0].endswith("Is that correct?") and "api.groq.com" in seen
+    assert path == ["backup"] and "December, evening" in reply[0] and "api.groq.com" in seen
 
 
 def test_without_a_key_groq_is_never_called(empty_database, monkeypatch):

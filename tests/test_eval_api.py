@@ -54,7 +54,8 @@ def test_a_whole_conversation(setup):
         started = start(client)
         assert len(texts(started)) == 2
         case = started.json()["conversation_id"]
-        assert "Is that correct?" in texts(say(client, case, "please come tomorrow evening"))[0]
+        # "Is that correct?", or on a Saturday the Sunday offer: both name the date to confirm
+        assert "December, evening" in texts(say(client, case, "please come tomorrow evening"))[0]
         assert "Booked" in texts(say(client, case, "yes"))[0] and fake.booked() == 1
         assert len(texts(say(client, case, "STOP"))) == 1
         assert texts(say(client, case, "STOP")) == [] and texts(say(client, case, "hello")) == []

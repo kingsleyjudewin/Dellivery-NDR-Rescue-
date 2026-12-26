@@ -34,7 +34,7 @@ None of these needs a card. If any screen asks for payment, stop: something is s
    curl https://<service>.onrender.com/healthz   # {"ok":true,"worker_last_run":"<a recent time>"}
    ```
 
-The worker starts messaging the open NDRs of `TMS_API_KEY`, at most `MAX_OPEN_CASES` (50) at once, on the web chat
+The worker starts messaging the open NDRs of `TMS_API_KEY`, at most `MAX_OPEN_CASES` (50) held by the agent at once, on the web chat
 only. Set `WORKER_ENABLED` to `false` to stop it.
 
 ## 4. Pinger (stops the free service sleeping)

@@ -83,7 +83,7 @@ is using the app**, unless the webhook arrives. A paid always-on plan removes th
 | Setting | Default | Meaning |
 |---|---|---|
 | `PILOT_BRANDS` | empty (all) | Comma-separated brands the worker contacts |
-| `MAX_OPEN_CASES` | 50 | The worker opens no more than this at once, so 2,000 NDRs do not flood the desk |
+| `MAX_OPEN_CASES` | 50 | Most open cases the agent holds at once. Cases handed to the desk do not count, so silent customers never stop new contact |
 | `QUIET_HOURS` | off | For example `21-9` (IST): no first messages or reminders. **A question for the client**: the brief sets no hours, and its 30-minute target conflicts with any |
 
 ### Deploy order

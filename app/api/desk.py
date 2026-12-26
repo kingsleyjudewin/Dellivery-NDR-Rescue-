@@ -73,6 +73,14 @@ async def login(request: Request, response: Response):
     return {"operator": operator}
 
 
+@router.post("/logout")
+async def logout(request: Request, response: Response):
+    _settings(request)  # no sign-in needed: it only removes the caller's own cookie
+    response.delete_cookie(COOKIE, path="/api/desk", httponly=True, samesite="strict",
+                           secure=request.url.scheme == "https")
+    return {"ok": True}
+
+
 def _row(row: dict) -> dict:
     keys = ("awb", "brand", "reason", "language", "stage", "owner", "operator", "handoff_reason", "outcome",
             "write_status", "attempt_no", "test_data")

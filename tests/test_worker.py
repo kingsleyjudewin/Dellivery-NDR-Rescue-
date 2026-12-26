@@ -218,6 +218,29 @@ def test_the_sweep_finds_new_ndrs_second_attempts_first_within_the_cap(empty_dat
     run(empty_database, scenario)
 
 
+def test_silent_cases_handed_to_the_desk_do_not_block_new_contact(empty_database):
+    async def scenario(w):
+        await w.rows("UPDATE tenants SET label='desk' RETURNING 1")
+        for n in range(60):
+            w.fake.add(f"AWB{n:02d}", customer={"name": "Test", "phone": f"90000000{n:02d}", "preferred_language": None})
+        worker, clock = worker_for(w)  # the default limit, 50
+        await worker.sweep()
+        await worker.sweep()
+        for _ in range(12):  # 5 a round
+            await worker.contact()
+        assert await w.rows("SELECT count(*) FROM cases") == [(50,)]
+        for minutes in (46, 46):  # a reminder, then the desk
+            clock.forward(minutes=minutes)
+            for _ in range(3):
+                await worker.timers()
+        assert await w.rows("SELECT owner, handoff_reason, count(*) FROM cases GROUP BY 1, 2") == [("human", "no_reply", 50)]
+        await worker.contact()
+        await worker.contact()
+        assert await w.rows("SELECT owner, count(*) FROM cases GROUP BY 1 ORDER BY 1") == [("agent", 10), ("human", 50)]
+
+    run(empty_database, scenario)
+
+
 def test_old_data_is_purged_but_opt_outs_stay(empty_database):
     async def scenario(w):
         worker, clock = worker_for(w)
