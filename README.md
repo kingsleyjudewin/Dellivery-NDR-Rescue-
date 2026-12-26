@@ -44,7 +44,7 @@ The two evaluation endpoints are open. Use a sandbox key of your own, so nothing
 | M2 TMS client: retries, backoff, rate limit, pagination, idempotent writes | Done | [app/tms](app/tms), [tests/test_writer.py](tests/test_writer.py) (100 lost responses, 100 bookings), [tests/test_tms_client.py](tests/test_tms_client.py) |
 | M3 Conversation per failure reason, in the customer's language | Done | [app/agent/rules.py](app/agent/rules.py), [live results](#results). Hindi and Hinglish wording not checked by a native speaker; the one reminder is tested offline only |
 | M4 Outcomes written to the TMS; timeline per shipment | Done | [tests/test_service.py](tests/test_service.py), [docs/EVAL_LIVE.md](docs/EVAL_LIVE.md) |
-| M5 Console: list, filters, conversation, takeover, metrics | Done | [web/src](web/src), [screenshot](docs/evidence/analytics-desktop.jpg) (taken before the measures were renamed) |
+| M5 Console: list, filters, conversation, takeover, metrics | Done | [web/src](web/src), [screenshot](docs/evidence/analytics-desktop.jpg) (27 December) |
 | M6 PII masked in prompts and logs; no offers; STOP | Partly | [tests/test_private.py](tests/test_private.py), [tests/test_log_masking.py](tests/test_log_masking.py). Offers and STOP are done; masking works by patterns and can miss a name or place |
 | G1 Evaluation on the 300 samples, cost per rescue | Done | [docs/EVAL_AI.md](docs/EVAL_AI.md): action 100% of 274 on 25 December (not held out; not re-run since). Cost estimate ₹0.92, [NOTE.md](NOTE.md) |
 | G2 Per brand: tone, allowed actions, languages | Done | [config/brands.yaml](config/brands.yaml), [tests/test_brand_config.py](tests/test_brand_config.py). The 10 pilot brands keep everything. Limits the agent, not the desk. The second tone's Tamil line was reviewed on 27 December. Tested offline only |
@@ -113,12 +113,21 @@ Diagram, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Results
 Each line is a separate run; do not add them up.
 
-**26 December 2026, last changes** (offline only until the deployed checks): the reviewer login, log and prompt
-masking, the Sunday and short-pincode replies, the console's measure names and per-brand settings.
+**27 December 2026, 00:33 to 00:40 IST** (deployed `ffd6dfd`, confirmed by `/healthz`; real browser, live sandbox
+and model; TMS read after each write; 4 customer messages needed the model, at most 8 AI calls)
+| Test | Result |
+|---|---|
+| Signed out, following this README: sign in, filter, open a case and its chat, send, take over, reply, hand back | PASS: the desk reply showed in the chat; the agent stayed silent while the case was held |
+| Same case after hand back: a day, then `yes` | PASS: one booking in the TMS; case closed |
+| Evaluation endpoints (spare sandbox key): full booking in Hinglish | PASS: one booking, only after the yes |
+| Sunday request, on a Sunday | PASS: Monday offered; booked only after the yes |
+| 5-digit pincode, then a correct one | PASS: refused and named, nothing changed; then one address change |
+| Address in Tamil | PASS: read back in Tamil; one address change after the yes |
+| Architecture diagram on GitHub and every link in this README, signed out | PASS |
 
-**27 December 2026** (offline tests and a local build in Chrome at 1440 and 390 px, fake TMS and AI): the
-reviewer's chat link and takeover with reply and close, the chat page's message limit, and the reviewed Tamil Sunday
-line.
+Seen live for the first time on 27 December: the reviewer's chat and reply, and the Sunday and short-pincode
+replies. Still offline only: log and prompt masking changes, per-brand settings, the chat page's message limit,
+"Close case" by the reviewer, and the reviewed Tamil Sunday line.
 
 **25 December 2026** (app run locally, live sandbox and model unless said)
 | Run | Result | Report |
@@ -165,7 +174,7 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Repository, linked documents and pictures, signed out | PASS |
 | New failure with no desk page open and no calls from us (only the pinger) | PASS: created 22:25:00, messaged 22:32:09 IST, 7 minutes. One trial |
 
-Offline, without any model: 774 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
+Offline, without any model (27 December): 774 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
 The live results above are for the commits named with them; `/healthz` shows what is deployed now. Never seen live: the
 last-24-hours-first order, the limit of 10 places for older failures, and "Release".
 
@@ -194,5 +203,6 @@ showing an unanswered write, and an expired desk session.
 - One shared desk password, and one public reviewer login. No per-person accounts. One instance only.
 - Anyone using the public reviewer login can write as a case's customer or as its desk, which can change that
   sandbox shipment, and can close a case. The chat link lasts 12 hours.
+- After a customer books, the desk's Shipment card can show the earlier TMS status for up to a minute.
 - The chat page's limit of 20 messages is per order and resets when the server restarts. Many orders together can
   still use up the free AI's 500 requests a day; the evaluation endpoints are not limited this way.
