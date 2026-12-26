@@ -8,7 +8,8 @@ from app.agent.replies import LANGUAGES, TEMPLATES, load_templates, render
 OFFER_WORDS = ["discount", "refund", "free", "cashback", "compensation", "डिस्काउंट", "छूट", "रिफंड", "रिफ़ंड",
                "मुफ्त", "मुफ़्त", "தள்ளுபடி", "இலவச"]
 VALUES = {"brand": "Plum", "date": date(2026, 12, 28), "slot": "evening", "item": "Kurta", "amount": 399,
-          "line1": "Flat 1", "landmark": "the park", "pincode": "560001", "desk_contact": "the desk"}
+          "line1": "Flat 1", "landmark": "the park", "pincode": "560001", "city": "Pune",
+          "desk_contact": "the desk"}
 
 
 def test_no_reply_offers_a_discount_refund_or_free_delivery():

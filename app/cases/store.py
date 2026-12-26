@@ -22,7 +22,7 @@ TRANSITIONS = {
     "closed": set(),
 }
 
-CASE = ("SELECT c.*, n.brand, n.reason_code, n.city, n.item_name, n.cod_amount, n.pii_enc, n.phone_hash"
+CASE = ("SELECT c.*, n.brand, n.reason_code, n.city, n.pincode AS record_pincode, n.item_name, n.cod_amount, n.pii_enc, n.phone_hash"
         " FROM cases c JOIN ndrs n USING (tenant_id, ndr_id)")
 
 

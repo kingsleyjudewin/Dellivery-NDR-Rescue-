@@ -25,6 +25,7 @@ class FakeTms:
     def __init__(self, ignore_keys=False, key="test-key"):
         self.ignore_keys, self.key = ignore_keys, key
         self.shipments: dict[str, dict] = {}
+        self.cities: dict[str, str] = {}  # pincodes the lookup names a city for; the real TMS names none
         self.ndrs: dict[str, dict] = {}
         self.seen_keys: dict[str, tuple[int, dict]] = {}
         self.write_faults: deque[str] = deque()
@@ -83,7 +84,8 @@ class FakeTms:
             found = [self.ndrs[a] for a in query.get("awb", []) if a in self.ndrs]
             return 200, {"data": found, "page": 1, "per_page": 1, "total": len(found), "next_page": None}
         if path[0] == "pincodes":
-            return 200, {"pincode": path[1], "valid": len(path[1]) == 6, "serviceable": path[1] in SERVED}
+            answer = {"pincode": path[1], "valid": len(path[1]) == 6, "serviceable": path[1] in SERVED}
+            return 200, answer | ({"city": self.cities[path[1]]} if path[1] in self.cities else {})
         if path[0] != "shipments" or path[1] not in self.shipments:
             return not_found
         shipment = self.shipments[path[1]]

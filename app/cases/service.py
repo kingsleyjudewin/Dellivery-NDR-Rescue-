@@ -10,7 +10,7 @@ from datetime import date, datetime
 
 from psycopg import errors
 
-from app.agent import backup, privacy, replies
+from app.agent import backup, cities, privacy, replies
 from app.agent.understand import UNCLEAR
 from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address
 from app.cases import store
@@ -25,7 +25,7 @@ log = logging.getLogger("app.cases")
 CITY_LANGUAGE = {"chennai": "ta", "coimbatore": "ta", "bengaluru": "en", "hyderabad": "en", "pune": "en",
                  "delhi": "hi", "jaipur": "hi", "lucknow": "hi", "mumbai": "hi", "patna": "hi"}  # 01
 ADDRESS_QUESTIONS = {"ask_address": "address", "ask_line1": "line1", "ask_landmark": "landmark",
-                     "ask_pincode": "pincode", "pincode_not_served": "pincode"}
+                     "ask_pincode": "pincode", "pincode_not_served": "pincode", "ask_city": "city"}
 CONFIRMING = {"reattempt": "slot", "address": "address", "prepaid": "prepaid", "rto": "rto"}
 DONE = {"reattempt": "done_reattempt", "address": "done_address", "prepaid": "done_prepaid", "rto": "done_return"}
 CORRECTABLE = {"address": ("NOT_SERVICEABLE", "BAD_PINCODE"), "reattempt": ("SUNDAY", "BAD_DATE", "BAD_SLOT")}
@@ -176,14 +176,17 @@ class Service:
 
     async def _context(self, case) -> DecisionContext:
         saved = case["draft"]
-        draft = Draft(**{name: saved.get(name) for name in ("action", "slot", "line1", "landmark", "pincode")},
+        draft = Draft(**{name: saved.get(name) for name in ("action", "slot", "line1", "landmark", "pincode", "city")},
                       date=date.fromisoformat(saved["date"]) if saved.get("date") else None)
+        check = saved.get("address_check", "unchecked")
+        if draft.action == "address" and check == "served" and not draft.city:  # saved before cities were kept
+            check = "unchecked"
         closed = case["stage"] == "closed"
         return DecisionContext(
             now=self.now(), stage=case["stage"], reason_code=case["reason_code"], owner=case["owner"],
             outcome=case["outcome"], draft=draft,
             pending=CONFIRMING.get(draft.action) if case["stage"] == "awaiting_confirmation" else None,
-            address_check=saved.get("address_check", "unchecked"), unclear_count=case["unclear_count"],
+            address_check=check, unclear_count=case["unclear_count"],
             pincode_refusals=saved.get("pincode_refusals", 0),
             outside_window_requests=saved.get("outside_window_requests", 0),
             outcome_repeated=closed and await store.outcome_repeated(self.pool, case),
@@ -200,8 +203,12 @@ class Service:
             try:
                 if kind == "check_pincode":
                     tms = await self.tms_for(case["tenant_id"])
-                    served = await tms.get_pincode(decision.draft.pincode, deadline)
-                    context = replace(context, draft=decision.draft, address_check="served" if served else "not_served")
+                    pincode = decision.draft.pincode
+                    served = await tms.get_pincode(pincode, deadline)
+                    city = cities.of(pincode, tms.city_of(pincode), decision.draft.city, case["record_pincode"],
+                                     case["city"]) if served else None
+                    check = "not_served" if not served else "served" if city else "city_unknown"
+                    context = replace(context, draft=replace(decision.draft, city=city), address_check=check)
                     await store.note(self.pool, case["id"], "information_checked", {"pincode_served": served})
                 elif kind == "check_shipment":
                     tms = await self.tms_for(case["tenant_id"])
@@ -324,7 +331,7 @@ def _body(case: dict, draft: Draft) -> dict:
     if draft.action == "reattempt":
         return {"date": draft.date.isoformat(), "slot": draft.slot}
     if draft.action == "address":
-        return {"line1": draft.line1, "landmark": draft.landmark, "city": case["city"], "pincode": draft.pincode}
+        return {"line1": draft.line1, "landmark": draft.landmark, "city": draft.city, "pincode": draft.pincode}
     if draft.action == "prepaid":
         return {"mode": "prepaid"}
     return {"reason": "customer request"}

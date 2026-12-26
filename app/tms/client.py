@@ -61,7 +61,7 @@ def new_http_client(base_url: str, transport: httpx.AsyncBaseTransport | None = 
 class TmsClient:
     """The TMS as seen with one API key."""
 
-    pincode_cache: dict[tuple[str, str], tuple[float, bool]] = {}
+    pincode_cache: dict[tuple[str, str], tuple[float, bool, str | None]] = {}
 
     def __init__(self, http: httpx.AsyncClient, tenant: str, key: str, limiter, sleep=asyncio.sleep, clock=time.monotonic,
                  background=False):
@@ -145,8 +145,14 @@ class TmsClient:
         if not answer.ok:
             raise TmsUnavailable()
         served = bool(answer.data.get("serviceable"))
-        self.pincode_cache[(self.tenant, pincode)] = (self.clock() + PINCODE_CACHE_SECONDS, served)
+        city = str(answer.data.get("city") or "").strip() or None
+        self.pincode_cache[(self.tenant, pincode)] = (self.clock() + PINCODE_CACHE_SECONDS, served, city)
         return served
+
+    def city_of(self, pincode: str) -> str | None:
+        """The city the last lookup named, if it named one."""
+        cached = self.pincode_cache.get((self.tenant, pincode))
+        return cached[2] if cached else None
 
     async def post_action(self, awb: str, action: str, content: bytes, key: str, deadline: float, background=False) -> Answer:
         path = ACTION_PATHS[action]

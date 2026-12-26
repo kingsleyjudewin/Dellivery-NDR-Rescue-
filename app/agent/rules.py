@@ -20,6 +20,7 @@ if TYPE_CHECKING:  # type hint only: importing address.py would read vocabulary.
 REQUESTS = ("reschedule", "fix_address", "pay_online", "refuse", "deny_order")
 REOPENABLE = ("reattempt", "address", "prepaid", "closed_politely")
 ADDRESS_FIELDS = ("line1", "landmark", "pincode")
+SHOWN_FIELDS = ("line1", "landmark", "city", "pincode")  # read back before the yes
 FIRST_QUESTION = {"ADDRESS_ISSUE": "ask_address", "CUSTOMER_REFUSED": "ask_refused", "COD_NOT_READY": "ask_cod"}
 KNOWN_REASONS = ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED", *FIRST_QUESTION)
 SLOT_REPLY = {"ok": "confirm_slot", "sunday": "offer_sunday", "window": "offer_window", "slot_passed": "offer_slot_passed"}
@@ -51,6 +52,7 @@ class Draft:
     line1: str | None = None
     landmark: str | None = None
     pincode: str | None = None
+    city: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,7 +64,7 @@ class DecisionContext:
     outcome: str | None = None
     draft: Draft = Draft()
     pending: str | None = None  # slot, address, prepaid or rto, while awaiting a yes
-    address_check: str = "unchecked"  # unchecked, served or not_served
+    address_check: str = "unchecked"  # unchecked, served, not_served or city_unknown (served)
     shipment_check: str = "unchecked"  # unchecked, allows_change, blocks_change or returned
     unclear_count: int = 0
     pincode_refusals: int = 0
@@ -101,12 +103,18 @@ class Decision:
 
 def patch_address(context: DecisionContext, parts: AddressParts) -> DecisionContext:
     """Add the parsed parts to the draft. A new pincode must be checked again."""
-    supplied = {name: getattr(parts, name) for name in ADDRESS_FIELDS if getattr(parts, name)}
+    supplied = {name: getattr(parts, name) for name in SHOWN_FIELDS if getattr(parts, name)}
     if parts.bad_pincode:  # the customer is changing the pincode, so the old one no longer stands
         supplied["pincode"] = None
     draft = replace(context.draft, action="address", **supplied)
-    changed = draft.pincode != context.draft.pincode
-    return replace(context, draft=draft, address_check="unchecked" if changed else context.address_check)
+    check = context.address_check
+    if draft.pincode != context.draft.pincode:
+        check = "unchecked"
+        if context.draft.pincode and not parts.city:  # the city belonged to the old pincode
+            draft = replace(draft, city=None)
+    elif parts.city and check == "city_unknown":
+        check = "served"
+    return replace(context, draft=draft, address_check=check)
 
 
 def decide(understanding: Understanding, context: DecisionContext) -> Decision:
@@ -205,7 +213,7 @@ def _address(context: DecisionContext, draft: Draft) -> Decision:
     if draft.pincode and context.address_check == "not_served":
         refusals = context.pincode_refusals + 1
         reply = Reply("pincode_not_served", {"pincode": draft.pincode})
-        changes = dict(draft=replace(draft, pincode=None), pincode_refusals=refusals)
+        changes = dict(draft=replace(draft, pincode=None, city=None), pincode_refusals=refusals)
         if refusals >= 2:
             return _to_desk(context, "pincode_refused", **changes)
         return _result(context, reply, stage="awaiting_customer", **changes)
@@ -213,6 +221,8 @@ def _address(context: DecisionContext, draft: Draft) -> Decision:
         return _result(context, question, draft=draft, stage="awaiting_customer")
     if context.address_check == "unchecked":
         return _result(context, draft=draft, stage="awaiting_customer", action=Action("check_pincode"))
+    if context.address_check == "city_unknown" and not draft.city:
+        return _result(context, "ask_city", draft=draft, stage="awaiting_customer")
     return _result(context, _address_question(draft), draft=draft, stage="awaiting_confirmation")
 
 
@@ -225,7 +235,7 @@ def _missing_address_question(draft: Draft) -> str | None:
 
 
 def _address_question(draft: Draft) -> Reply:
-    return Reply("confirm_address", {name: getattr(draft, name) for name in ADDRESS_FIELDS})
+    return Reply("confirm_address", {name: getattr(draft, name) for name in SHOWN_FIELDS})
 
 
 # ---- other requests ----
@@ -254,7 +264,7 @@ def _about_result(question: str, context: DecisionContext) -> Reply | None:
         return None
     if question == "where":
         address = context.confirmed.get("address")
-        return Reply("your_address", {name: address[name] for name in ADDRESS_FIELDS}) if address \
+        return Reply("your_address", {name: address[name] for name in SHOWN_FIELDS}) if address \
             else Reply("address_unchanged")
     if "rto" in context.confirmed:
         return Reply("done_return")
@@ -328,6 +338,8 @@ def _open_question(context: DecisionContext) -> tuple[Reply, Draft]:
         return Reply("confirm_prepaid" if draft.action == "prepaid" else "confirm_return"), draft
     if draft.action == "address" and (missing := _missing_address_question(draft)):
         return Reply(missing), draft
+    if draft.action == "address" and context.address_check == "city_unknown" and not draft.city:
+        return Reply("ask_city"), draft
     if draft.action == "reattempt" and (draft.date or draft.slot):
         return Reply("ask_slot" if draft.date else "ask_day"), draft
     return Reply(FIRST_QUESTION.get(context.reason_code, "ask_day_slot")), draft

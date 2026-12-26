@@ -71,10 +71,10 @@ offer_window:
   hinglish: "Hum sirf 3 din aage tak book kar sakte hain. Kya {date}, {slot} ko bhejein?"
   ta: "3 நாட்களுக்குள் மட்டுமே பதிவு செய்ய முடியும். {date}, {slot} அனுப்பலாமா?"
 confirm_address:
-  en: "New address: {line1}, near {landmark}, {pincode}. Is that correct?"
-  hi: "नया पता: {line1}, {landmark} के पास, {pincode}। क्या यह सही है?"
-  hinglish: "Naya address: {line1}, {landmark} ke paas, {pincode}. Sahi hai?"
-  ta: "புதிய முகவரி: {line1}, {landmark} அருகில், {pincode}. சரியா?"
+  en: "New address: {line1}, near {landmark}, {city}, {pincode}. Is that correct?"
+  hi: "नया पता: {line1}, {landmark} के पास, {city}, {pincode}। क्या यह सही है?"
+  hinglish: "Naya address: {line1}, {landmark} ke paas, {city}, {pincode}. Sahi hai?"
+  ta: "புதிய முகவரி: {line1}, {landmark} அருகில், {city}, {pincode}. சரியா?"
 confirm_prepaid:
   en: "Shall we switch this order to online payment? Dellivery will send you a payment link."
   hi: "क्या इस ऑर्डर को ऑनलाइन भुगतान में बदल दें? Dellivery आपको पेमेंट लिंक भेजेगा।"
@@ -321,12 +321,19 @@ no_booking:
   hinglish: "Is order ke liye abhi koi delivery day book nahi hai."
   ta: "இந்த ஆர்டருக்கு இன்னும் டெலிவரி நாள் பதிவு செய்யப்படவில்லை."
 your_address:
-  en: "Your updated address: {line1}, near {landmark}, {pincode}."
-  hi: "आपका नया पता: {line1}, {landmark} के पास, {pincode}।"
-  hinglish: "Aapka naya address: {line1}, {landmark} ke paas, {pincode}."
-  ta: "உங்கள் புதிய முகவரி: {line1}, {landmark} அருகில், {pincode}."
+  en: "Your updated address: {line1}, near {landmark}, {city}, {pincode}."
+  hi: "आपका नया पता: {line1}, {landmark} के पास, {city}, {pincode}।"
+  hinglish: "Aapka naya address: {line1}, {landmark} ke paas, {city}, {pincode}."
+  ta: "உங்கள் புதிய முகவரி: {line1}, {landmark} அருகில், {city}, {pincode}."
 address_unchanged:
   en: "We have not changed the address on this order."
   hi: "इस ऑर्डर का पता हमने नहीं बदला है।"
   hinglish: "Is order ka address humne nahi badla hai."
   ta: "இந்த ஆர்டரின் முகவரியை நாங்கள் மாற்றவில்லை."
+
+# 26 Dec 2026, Batch 2. Tamil awaits the reviewer; Hindi and Hinglish not reviewed.
+ask_city:
+  en: "Which city is this pincode in?"
+  hi: "यह पिनकोड किस शहर का है?"
+  hinglish: "Yeh pincode kis city ka hai?"
+  ta: "இந்த பின்கோடு எந்த நகரத்தில் உள்ளது?"

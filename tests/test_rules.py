@@ -132,9 +132,10 @@ def test_row_11_a_complete_address_needs_a_pincode_check():
 
 
 def test_row_12_a_served_address_is_repeated_back():
-    context = replace(patch_address(case(), AddressParts(**ADDRESS)), address_check="served")
+    found = ADDRESS | {"city": "Pune"}  # the city is read back too
+    context = replace(patch_address(case(), AddressParts(**found)), address_check="served")
     got = decide(said("fix_address"), context)
-    assert (names(got), got.stage, got.replies[0].params) == (["confirm_address"], "awaiting_confirmation", ADDRESS)
+    assert (names(got), got.stage, got.replies[0].params) == (["confirm_address"], "awaiting_confirmation", found)
 
 
 @pytest.mark.parametrize("missing, question", [

@@ -6,11 +6,12 @@ reaching the LLM. It does not remove it: see "Limits of redaction" there.
 import re
 from dataclasses import dataclass
 
+from app.agent import cities
 from app.agent.address import (VOCAB, AddressParts, has_address_signal, has_phrase, is_phrase, normalise,
                                made_of, parse_address, phrases)
 from app.agent.rules import Understanding
 
-SINGLE_FIELDS = ("line1", "landmark", "pincode")
+SINGLE_FIELDS = ("line1", "landmark", "pincode", "city")
 CONTROL_PHRASES = ("wants_human", "wants_offer", "refuse")
 TIMING = ("days", "weekdays", "slots")
 NON_ADDRESS_CUES = (*TIMING, "refuse", "wants_offer", "abuse", "question_words", "wants_human", "payment_words", "acknowledge")
@@ -103,6 +104,8 @@ def _is_about_timing(text: str) -> bool:
 def _while_collecting(text: str, case: Case) -> Prepared:
     if re.search(r"\d", text):  # digits never leave while an address is being collected
         return _read_locally(text, case)
+    if city := cities.known(text):
+        return _local(text, "fix_address", address=AddressParts(city=city))
     if has_phrase(text, phrases("address_words")):
         return Prepared(masked=mask(text, case)) if _is_about_timing(text) else _read_locally(text, case)
     if has_phrase(text, phrases(*NON_ADDRESS_CUES)):
@@ -134,6 +137,8 @@ def _read_locally(text: str, case: Case) -> Prepared:
 
 def _field_answer(text: str, field: str) -> Prepared:
     """We asked for one part, so the message is that part. A pincode must still be 6 digits."""
+    if field == "city" and not (len(text.split()) <= 3 and not re.search(r"[?\d]", text)):
+        return _local(text, "unclear")
     parts = AddressParts(bad_pincode=True) if field == "pincode" else AddressParts(**{field: text})
     return _local(text, "fix_address", address=parts)
 

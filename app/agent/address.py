@@ -9,6 +9,8 @@ from pathlib import Path
 
 import yaml
 
+from app.agent import cities
+
 VOCAB = yaml.safe_load((Path(__file__).parents[2] / "docs/architecture/vocabulary.yaml").read_text())
 
 
@@ -73,6 +75,7 @@ class AddressParts:
     landmark: str | None = None
     pincode: str | None = None
     bad_pincode: bool = False  # a pincode was given, but it is not 6 digits
+    city: str | None = None    # only if the customer named one
 
     @property
     def missing(self) -> tuple[str, ...]:
@@ -80,7 +83,7 @@ class AddressParts:
 
     @property
     def found(self) -> bool:
-        return self.bad_pincode or len(self.missing) < 3
+        return self.bad_pincode or len(self.missing) < 3 or self.city is not None
 
 
 PHONE = re.compile(r"(?:\+?91[\s\-]*)?(?<!\d)[6-9](?:[\s\-.]*\d){9}(?!\d)")
@@ -126,14 +129,20 @@ TIME_WORDS = ["am", "pm", "oclock", "baje", "बजे", "மணிக்கு"
 def parse_address(text: str) -> AddressParts:
     text = PHONE.sub(" ", normalise(text))
     text, pincode, bad_pincode = _take_pincode(text)
-    line_parts, landmark = [], None
+    line_parts, landmark, city = [], None, None
     for segment in SPLIT.split(text):
-        line, mark = _split_landmark(_clean(segment))
+        segment = _clean(segment)
+        if named := cities.known(segment):
+            city = named
+            continue
+        line, mark = _split_landmark(segment)
         landmark = landmark or mark
+        line, named = cities.trailing(line)
+        city = named or city
         if line and not _is_chatter(line):
             line_parts.append(line)
     line1 = ", ".join(line_parts)
-    return AddressParts(line1 if _is_house_line(line_parts) else None, landmark, pincode, bad_pincode)
+    return AddressParts(line1 if _is_house_line(line_parts) else None, landmark, pincode, bad_pincode, city)
 
 
 def has_address_signal(text: str) -> bool:
