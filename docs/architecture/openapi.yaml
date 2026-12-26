@@ -517,6 +517,109 @@ paths:
           format: uuid
       security:
       - deskCookie: []
+  /api/desk/cases/{id}/writes/{write_id}/check:
+    post:
+      operationId: deskCheckWrite
+      tags:
+      - desk
+      responses:
+        '200':
+          description: The write as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Write'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not under review, unreadable, shown by the TMS, or handled by someone else
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: write_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
+  /api/desk/cases/{id}/writes/{write_id}/release:
+    post:
+      operationId: deskReleaseWrite
+      tags:
+      - desk
+      responses:
+        '200':
+          description: The write as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Write'
+        '401':
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not under review, unreadable, shown by the TMS, or handled by someone else
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: write_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
   /api/desk/cases/{id}/handback:
     post:
       operationId: handBack

@@ -597,6 +597,28 @@ async def history(pool, case_id) -> tuple[list[dict], list[dict]]:
     return writes, events
 
 
+async def settle_review(pool, write_id, operator: str, *, reason: str | None = None, booked: dict | None = None) -> None:
+    """An operator settles a write under review: found in the TMS (no reason), or released (with one).
+
+    booked: the delivery the TMS does show, so that an earlier booking it replaced counts as live again.
+    """
+    async with pool.connection() as conn, conn.transaction():
+        status, error = ("verified", None) if reason is None else ("rejected", writer.RELEASED)
+        write = await _one(conn, "UPDATE tms_writes SET status=%s, last_error=coalesce(%s, last_error), updated_at=now()"
+                                 " WHERE id=%s AND status='manual_review' RETURNING case_id, ndr_id, tenant_id, action",
+                           (status, error, write_id))
+        if not write:
+            return
+        detail = {"write_id": str(write_id), "action": write["action"]} | ({} if reason is None else {"reason": reason})
+        await record(conn, write["case_id"], "write_verified" if reason is None else "write_released", detail,
+                     actor=f"operator:{operator}")
+        if reason is not None and write["action"] == "reattempt" and booked:
+            await conn.execute("UPDATE tms_writes SET replaced_at=NULL WHERE id=(SELECT id FROM tms_writes WHERE"
+                               " tenant_id=%s AND ndr_id=%s AND action='reattempt' AND replaced_at IS NOT NULL"
+                               " AND body = %s ORDER BY created_at DESC LIMIT 1)",
+                               (write["tenant_id"], write["ndr_id"], Jsonb(booked)))
+
+
 async def write_row(pool, write_id) -> dict:
     async with pool.connection() as conn:
         return await _one(conn, "SELECT id, action, status, attempts, body, confirmed_by, last_error, replaced_at"

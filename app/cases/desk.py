@@ -8,6 +8,7 @@ from psycopg import errors
 from app.agent.dates import fit_date
 from app.cases import store
 from app.cases.service import Service
+from app.tms import verify
 from app.tms.client import TmsError
 from app.tms.verify import returned
 from app.tms.writer import GUARDED, ReturnHeld, Unsettled
@@ -64,6 +65,43 @@ class Desk:
         self._must_own(row, operator)
         if not await store.desk_close(self.pool, row["id"], operator, note):
             raise Refused("This case is already closed.")
+
+    async def check(self, row: dict, operator: str, write_id) -> dict:
+        """Look again for a write under review. Found: it is confirmed. Not found: nothing changes."""
+        write, shipment = await self._under_review(row, operator, write_id)
+        if verify.shows(write["action"], write["body"], shipment):
+            await store.settle_review(self.pool, write["id"], operator)
+        return await store.write_row(self.pool, write["id"])
+
+    async def release(self, row: dict, operator: str, write_id, reason: str) -> dict:
+        """Only an operator releases, and only on a fresh read that does not show the change."""
+        write, shipment = await self._under_review(row, operator, write_id)
+        if write["action"] == "opt_out":
+            raise Refused("A request to stop messages cannot be released.")
+        if verify.shows(write["action"], write["body"], shipment):
+            await store.settle_review(self.pool, write["id"], operator)
+            raise Refused("The TMS shows this change. It is now marked as confirmed, not released.")
+        await store.settle_review(self.pool, write["id"], operator, reason=reason,
+                                  booked=shipment.get("next_attempt"))
+        return await store.write_row(self.pool, write["id"])
+
+    async def _under_review(self, row: dict, operator: str, write_id) -> tuple[dict, dict]:
+        """The write and a fresh read of its shipment, never the cached one."""
+        if row["operator"] not in (None, operator):
+            self._must_own(row, operator)
+        writes, _ = await store.history(self.pool, row["id"])
+        write = next((w for w in writes if str(w["id"]) == str(write_id) and w["status"] == "manual_review"), None)
+        if write is None:
+            raise Refused("Only a change that needs review can be checked.")
+        try:
+            tms = await self.service.tms_for(self.tenant)
+            shipment = await tms.get_shipment(row["awb"], time.monotonic() + WRITE_SECONDS)
+        except TmsError:
+            shipment = None
+        if shipment is None:
+            raise Refused("The shipment could not be checked. Try again.")
+        self._shipments.pop(row["awb"], None)
+        return write, shipment
 
     async def act(self, row: dict, operator: str, action: str, values: dict) -> dict:
         """A TMS change by the operator, with the same checks and write protocol as the agent's."""

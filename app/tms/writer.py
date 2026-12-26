@@ -20,6 +20,7 @@ SENDING = ("pending", "unknown")
 READ_BACK_WAITS = (0, 5, 30)
 GUARDED = ("reattempt", "address", "prepaid")  # never sent for a returned shipment
 RETURNED = "RETURNED"  # our own error code: nothing was refused by the TMS
+RELEASED = "RELEASED"  # an operator saw it was absent and let it go: it is never sent again
 
 
 class ReturnHeld(Exception):
@@ -154,7 +155,8 @@ class Writer:
     async def _send_once(self, tms, write, deadline) -> float | None:
         """Returns None when there is nothing to retry, else the seconds to wait (0: use backoff)."""
         before = write["status"]
-        await self._set(write, "unknown", "write_attempted", attempted=True)  # committed BEFORE sending
+        if not await self._set(write, "unknown", "write_attempted", attempted=True):  # committed BEFORE sending
+            return None
         answer = await tms.post_action(write["awb"], write["action"], encode(write["body"]),
                                        write["idempotency_key"], deadline)
         if answer.ok:
@@ -212,17 +214,21 @@ class Writer:
             cursor = conn.cursor(row_factory=dict_row)
             return await (await cursor.execute("SELECT * FROM tms_writes WHERE id=%s", (write_id,))).fetchone()
 
-    async def _set(self, write, status, event, answer=None, attempted=False) -> None:
+    async def _set(self, write, status, event, answer=None, attempted=False) -> bool:
+        """False, changing nothing, once an operator has released the write."""
         http_status = answer.status if answer else None
         error = (answer.code or "no answer") if answer and not answer.ok else None
         async with self.pool.connection() as conn, conn.transaction():
-            await conn.execute(
+            changed = await conn.execute(
                 "UPDATE tms_writes SET status=%s, attempts=attempts+%s, last_http_status=coalesce(%s, last_http_status),"
-                " last_error=coalesce(%s, last_error), updated_at=now() WHERE id=%s",
-                (status, int(attempted), http_status, error, write["id"]))
+                " last_error=coalesce(%s, last_error), updated_at=now() WHERE id=%s AND last_error IS DISTINCT FROM %s",
+                (status, int(attempted), http_status, error, write["id"], RELEASED))
+            if not changed.rowcount:
+                return False
             if event:
                 detail = {"write_id": str(write["id"]), "action": write["action"], "http_status": http_status}
                 await add_event(conn, write["case_id"], event, detail)
+        return True
 
     async def _release(self, write_id) -> None:
         async with self.pool.connection() as conn:

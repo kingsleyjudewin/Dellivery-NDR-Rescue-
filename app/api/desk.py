@@ -34,6 +34,10 @@ class Note(BaseModel):
     note: str = Field(min_length=1, max_length=500)
 
 
+class Reason(BaseModel):
+    reason: str = Field(min_length=1, max_length=200)
+
+
 class Action(BaseModel):
     action: Literal["reattempt", "address", "prepaid", "rto", "opt_out"]
     date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -147,7 +151,8 @@ def _summary(write: dict) -> str:
               "address": f"Address change, pincode {body.get('pincode', '')}", "prepaid": "Switch to online payment",
               "rto": "Return to sender", "opt_out": "Stop messages"}[action]
     by = write["confirmed_by"]
-    return detail + (" (replaced)" if write["replaced_at"] else "") + ("" if by == "customer" else f", by {by.split(':')[1]}")
+    note = " (released)" if write["last_error"] == "RELEASED" else " (replaced)" if write["replaced_at"] else ""
+    return detail + note + ("" if by == "customer" else f", by {by.split(':')[1]}")
 
 
 def _write(write: dict) -> dict:
@@ -200,6 +205,19 @@ async def takeover(case_id: str, request: Request):
 async def message(case_id: str, request: Request):
     _, _, saved = await _change(request, case_id, Text, lambda desk, row, who, body: desk.reply(row, who, body.text))
     return _message(saved)
+
+
+@router.post("/cases/{case_id}/writes/{write_id}/check")
+async def check_write(case_id: str, write_id: str, request: Request):
+    _, _, write = await _change(request, case_id, None, lambda desk, row, who, _: desk.check(row, who, write_id))
+    return _write(write)
+
+
+@router.post("/cases/{case_id}/writes/{write_id}/release")
+async def release_write(case_id: str, write_id: str, request: Request):
+    _, _, write = await _change(request, case_id, Reason,
+                                lambda desk, row, who, body: desk.release(row, who, write_id, body.reason.strip()))
+    return _write(write)
 
 
 @router.post("/cases/{case_id}/actions")

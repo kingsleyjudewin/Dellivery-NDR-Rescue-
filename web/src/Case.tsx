@@ -9,7 +9,7 @@ import { Card, Confirm, Empty, Notice, Operator, Shell, Status, TestData, Toast 
 
 const DONE: Record<string, string> = {
   takeover: "You have taken over. The agent is silent.", messages: "Message sent.", actions: "Change sent to the TMS.",
-  handback: "Handed back to the agent.", close: "Case closed.",
+  handback: "Handed back to the agent.", close: "Case closed.", check: "TMS checked.", release: "Released.",
 };
 
 /** Every change goes to the API, which decides. The page then reads the case again. */
@@ -17,7 +17,7 @@ function useChange(id: string, done: (text: string) => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ verb, body }: { verb: string; body?: unknown }) => api(`/api/desk/cases/${id}/${verb}`, body, "POST"),
-    onSuccess: (_, { verb }) => done(DONE[verb]),
+    onSuccess: (_, { verb }) => done(DONE[verb.split("/").pop()!]),
     onSettled: () => client.invalidateQueries({ queryKey: ["case", id] }),
   });
 }
@@ -48,7 +48,7 @@ export function Case({ id }: { id: string }) {
         <aside className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
           <Recovery c={c} />
           <Shipment c={c} />
-          <Writes c={c} />
+          <Writes c={c} change={change} />
           {mine && c.stage !== "closed" && !c.opted_out && <Actions change={change} />}
         </aside>
       </div>
@@ -145,7 +145,25 @@ function Shipment({ c }: { c: CaseDetail }) {
   );
 }
 
-function Writes({ c }: { c: CaseDetail }) {
+/** A change the TMS may or may not have. Release asks for a reason, and the server reads the TMS again first. */
+function Review({ id, change }: { id: string; change: Change }) {
+  const [reason, setReason] = useState("");
+  return (
+    <form className="mt-1 grid gap-2" onSubmit={(event) => {
+      event.preventDefault();
+      change.mutate({ verb: `writes/${id}/release`, body: { reason } });
+    }}>
+      <button type="button" className="btn" disabled={change.isPending}
+        onClick={() => change.mutate({ verb: `writes/${id}/check` })}>Check TMS again</button>
+      <input className="field" aria-label="Reason for release" placeholder="Reason for release" required maxLength={200}
+        value={reason} onChange={(e) => setReason(e.target.value)} />
+      <button className="btn" disabled={change.isPending || !reason.trim()}>Release, if the TMS does not have it</button>
+      {change.error && <p role="alert" className="text-bad">{change.error.message}</p>}
+    </form>
+  );
+}
+
+function Writes({ c, change }: { c: CaseDetail; change: Change }) {
   return (
     <Card title="TMS write-back">
       {c.writes.length === 0 && <p className="label px-4 py-3">Nothing has been sent.</p>}
@@ -157,6 +175,7 @@ function Writes({ c }: { c: CaseDetail }) {
               <Status value={WRITE_STATUS[w.status] ?? [w.status, "grey"]} />
               <span className="label">{w.attempts} {w.attempts === 1 ? "try" : "tries"}</span>
             </span>
+            {w.status === "manual_review" && <Review id={w.id} change={change} />}
           </li>
         ))}
       </ul>
