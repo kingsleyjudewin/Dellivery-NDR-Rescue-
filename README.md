@@ -52,6 +52,9 @@ Each line is a separate run; do not add them up.
 | Hard set, first score, simulated TMS | 54 of 60; 3 failures scored as wrong writes, one of them a scoring mismatch | `docs/EVAL_HARD_FIRST.md` |
 | Hard set, backup model only, after fixes | 47 of 60; 2 wrong writes | `docs/EVAL_HARD_GROQ.md` |
 
+On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5 pass**, 1 not run (the model timed out twice).
+12 earlier passes retested: all pass. No wrong write. This is not a new score out of 60 (`docs/EVAL_HARD_RETEST.md`).
+
 **26 December 2026** (the deployed app, real browser, live sandbox; 14 free-text messages)
 | Test | Result |
 |---|---|
