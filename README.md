@@ -5,7 +5,7 @@ it has a web chat page and sends nothing to phones. A booked rescue is not a con
 
 **Live link:** <https://dellivery-rescue.onrender.com> (desk at `/desk`; a sleeping free server takes about a minute to wake)
 
-Discovery note: `docs/DISCOVERY.md`. Note to the client: `NOTE.md`.
+Discovery note: `docs/discovery.md`. Note to the client: `NOTE.md`.
 
 ## Architecture
 1. One Python app (FastAPI) serves the API, the desk console (React) and the customer chat page.
