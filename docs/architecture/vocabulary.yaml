@@ -188,3 +188,15 @@ address_words:
   hinglish: ["pata", "makaan", "makan", "gali", "gully", "mohalla", "ke paas", "ke pass", "ke peeche", "ke samne", "flat number", "chawl", "wadi", "basti", "kothi", "bagh"]
   ta: ["முகவரி", "தெரு", "நகர்", "வீட்டு எண்", "அருகில்", "பின்புறம்", "எதிரில்", "பின்கோடு", "theru", "pakkathula",
        "தோட்டம்", "காம்பவுண்ட்", "காலனி", "அபார்ட்மெண்ட்", "குடியிருப்பு", "டவர்", "என்கிளேவ்", "லேஅவுட்", "இல்லம்", "நிவாஸ்", "புரம்", "பாளையம்"]
+
+# Questions about a result already confirmed. Used only once something has been confirmed.
+ask_when:
+  en: ["when will it come", "when will it arrive", "when is it coming", "when will you come", "what time", "when is the delivery", "which day is it", "when will i get it"]
+  hi: ["कब आएगा", "कब आएंगे", "कितने बजे", "कब मिलेगा", "कब डिलीवरी"]
+  hinglish: ["kab aayega", "kab aaega", "kab ayega", "kab aaoge", "kitne baje", "kab milega", "kab delivery"]
+  ta: ["எப்போது வரும்", "எப்போ வரும்", "எத்தனை மணிக்கு", "எப்போது டெலிவரி", "eppo varum", "eppo varuveenga", "ethana manikku"]
+ask_where:
+  en: ["which address", "what address", "where will you deliver", "where will it be delivered"]
+  hi: ["किस पते", "कौन सा पता", "कहाँ डिलीवर"]
+  hinglish: ["kis address", "kaunsa address", "konsa address", "kis pate", "kahan deliver"]
+  ta: ["எந்த முகவரி", "எந்த விலாசம்", "endha address", "entha address", "enga deliver"]

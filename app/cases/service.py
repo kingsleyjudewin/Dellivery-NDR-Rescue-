@@ -158,7 +158,8 @@ class Service:
         return privacy.prepare(text, privacy.Case(
             case["reason_code"], pending=pending, asked=asked, draft_action=case["draft"].get("action"),
             address_confirmed=await store.address_confirmed(self.pool, case), closed=case["stage"] == "closed",
-            customer_name=pii.get("name"), line1=pii.get("line1")))
+            customer_name=pii.get("name"), line1=pii.get("line1"),
+            settled=bool(await store.confirmed(self.pool, case))))
 
     async def _context(self, case) -> DecisionContext:
         saved = case["draft"]
@@ -172,7 +173,8 @@ class Service:
             address_check=saved.get("address_check", "unchecked"), unclear_count=case["unclear_count"],
             pincode_refusals=saved.get("pincode_refusals", 0),
             outside_window_requests=saved.get("outside_window_requests", 0),
-            outcome_repeated=closed and await store.outcome_repeated(self.pool, case))
+            outcome_repeated=closed and await store.outcome_repeated(self.pool, case),
+            confirmed=await store.confirmed(self.pool, case))
 
     async def _decide(self, case, understanding, address, deadline) -> tuple[dict, Decision, bool]:
         """Call the rules, fetching what they ask for. Returns the case decided on (it may be a new, linked one)."""
@@ -198,6 +200,10 @@ class Service:
                 elif kind == "new_case":
                     case = await store.open_linked(self.pool, case)
                     context = await self._context(case)
+                    booked = context.confirmed.get("reattempt")
+                    if booked and understanding.intent == "reschedule":  # keep what was not changed
+                        context = replace(context, draft=Draft(action="reattempt", slot=booked["slot"],
+                                                               date=date.fromisoformat(booked["date"])))
                     if address and understanding.intent == "fix_address":
                         context = patch_address(context, address)
                 else:

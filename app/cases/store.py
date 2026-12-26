@@ -83,6 +83,15 @@ async def address_confirmed(pool, case) -> bool:
                                 " AND status IN ('acknowledged','verified')", (case["tenant_id"], case["ndr_id"])) is not None
 
 
+async def confirmed(pool, case) -> dict:
+    """The newest accepted body of each kind of change for this shipment."""
+    async with pool.connection() as conn:
+        rows = await _all(conn, "SELECT action, body FROM tms_writes WHERE tenant_id=%s AND awb=%s AND action <> 'opt_out'"
+                                " AND status IN ('acknowledged','verified') AND replaced_at IS NULL AND body <> '{}'"
+                                " ORDER BY created_at", (case["tenant_id"], case["awb"]))
+    return {r["action"]: r["body"] for r in rows}
+
+
 async def outcome_repeated(pool, case) -> bool:
     """Has the outcome already been said again since the case closed?"""
     async with pool.connection() as conn:

@@ -33,6 +33,7 @@ class Case:
     closed: bool = False
     customer_name: str | None = None
     line1: str | None = None         # the address on record
+    settled: bool = False            # something has been confirmed and accepted
 
     @property
     def collecting_address(self) -> bool:
@@ -64,6 +65,10 @@ def prepare(text: str, case: Case) -> Prepared:
                 return _local(text, answer)
     if is_phrase(text, phrases("acknowledge")):
         return _local(text, "acknowledge")
+    if case.settled and not re.search(r"\d", text):
+        for group, question in (("ask_when", "when"), ("ask_where", "where")):
+            if has_phrase(text, phrases(group)):
+                return _local(text, "question", question=question)
     if _is_calendar_date(text):
         return Prepared(masked=mask(text, case))
     if case.collecting_address:
@@ -141,9 +146,10 @@ def _day_and_slot(text: str) -> tuple[str, str]:
     return day, slot
 
 
-def _local(text: str, intent: str, day: str = "none", slot: str = "none", address: AddressParts | None = None) -> Prepared:
+def _local(text: str, intent: str, day: str = "none", slot: str = "none", address: AddressParts | None = None,
+           question: str = "none") -> Prepared:
     language = local_language(text)
-    result = Understanding(intent=intent, day=day, day_of_month=None, slot=slot, question="none",
+    result = Understanding(intent=intent, day=day, day_of_month=None, slot=slot, question=question,
                            language=language, abusive=False)
     return Prepared(understanding=result, address=address)
 

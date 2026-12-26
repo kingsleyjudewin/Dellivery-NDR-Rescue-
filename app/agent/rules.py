@@ -36,7 +36,7 @@ class Understanding(BaseModel):
                  "mon", "tue", "wed", "thu", "fri", "sat", "sun", "date", "none"]
     day_of_month: int | None
     slot: Literal["morning", "afternoon", "evening", "any", "none"]
-    question: Literal["what_order", "amount", "who_are_you", "why_failed", "when", "other", "none"]
+    question: Literal["what_order", "amount", "who_are_you", "why_failed", "when", "where", "other", "none"]
     language: Literal["en", "hi", "hinglish", "ta", "unknown"]
     abusive: bool
 
@@ -68,6 +68,7 @@ class DecisionContext:
     pincode_refusals: int = 0
     outside_window_requests: int = 0
     outcome_repeated: bool = False  # the outcome was already repeated after closing
+    confirmed: dict = field(default_factory=dict)  # action -> the body the TMS accepted
 
 
 @dataclass(frozen=True)
@@ -247,7 +248,42 @@ def _wants_offer(understanding: Understanding, context: DecisionContext) -> Deci
     return _result(context, "no_offer", question, draft=draft)
 
 
+def _about_result(question: str, context: DecisionContext) -> Reply | None:
+    """Answer "when?" or "which address?" from what the TMS accepted."""
+    if not context.confirmed or question not in ("when", "where"):
+        return None
+    if question == "where":
+        address = context.confirmed.get("address")
+        return Reply("your_address", {name: address[name] for name in ADDRESS_FIELDS}) if address \
+            else Reply("address_unchanged")
+    if "rto" in context.confirmed:
+        return Reply("done_return")
+    return _booking_reply(context.confirmed) or Reply("no_booking")
+
+
+def _booking_reply(confirmed: dict) -> Reply | None:
+    booked = confirmed.get("reattempt")
+    return Reply("done_reattempt", {"date": date.fromisoformat(booked["date"]), "slot": booked["slot"]}) if booked else None
+
+
+def _same_booking(understanding: Understanding, context: DecisionContext) -> Reply | None:
+    """The reply to repeat if a "change" names the day and slot already booked."""
+    booked = context.confirmed.get("reattempt")
+    if understanding.intent != "reschedule" or not booked or (understanding.day, understanding.slot) == ("none", "none"):
+        return None
+    day = date.fromisoformat(booked["date"])
+    if understanding.day != "none":
+        day = wanted_date(understanding.day, context.now, understanding.day_of_month)
+    slot = {"none": booked["slot"], "any": booked["slot"]}.get(understanding.slot, understanding.slot)
+    return _booking_reply(context.confirmed) if (day and day.isoformat(), slot) == (booked["date"], booked["slot"]) else None
+
+
 def _question(understanding: Understanding, context: DecisionContext) -> Decision:
+    if about := _about_result(understanding.question, context):
+        if context.stage == "awaiting_confirmation":
+            question, draft = _open_question(context)
+            return _result(context, about, question, draft=draft)
+        return _result(context, about)
     why = f"why_{context.reason_code}" if context.reason_code in KNOWN_REASONS else "desk_contact"
     answer = {"what_order": "answer_order", "amount": "answer_order", "who_are_you": "opening",
               "why_failed": why}.get(understanding.question, "desk_contact")
@@ -266,6 +302,13 @@ def _unclear(context: DecisionContext) -> Decision:
         return _to_desk(context, "unclear", unclear_count=count)
     question, draft = _open_question(context)
     return _result(context, "unclear", question, draft=draft, unclear_count=count)
+
+
+def _acknowledge(context: DecisionContext) -> Decision:
+    """While a question is open, "thanks" answers nothing. With a booking and nothing asked, repeat the booking."""
+    if context.stage != "awaiting_confirmation" and (booked := _booking_reply(context.confirmed)):
+        return _result(context, booked)
+    return _unclear(context)
 
 
 def _abuse(understanding: Understanding, context: DecisionContext) -> Decision:
@@ -300,7 +343,7 @@ HANDLERS = {
     "question": _question,
     "off_topic": _off_topic,
     "unclear": lambda understanding, context: _unclear(context),
-    "acknowledge": lambda understanding, context: _unclear(context),  # a question is still open
+    "acknowledge": lambda understanding, context: _acknowledge(context),
     "abuse": _abuse,
 }
 
@@ -323,6 +366,10 @@ def _closed(understanding: Understanding, context: DecisionContext) -> Decision:
         return _result(context, "done_opt_out", action=Action("opt_out"))
     if intent == "acknowledge":  # repeat the outcome once, and give the desk nothing to do
         return _result(context) if context.outcome_repeated else _result(context, _outcome_reply(context))
+    if intent == "question" and (about := _about_result(understanding.question, context)):
+        return _result(context, about)
+    if same := _same_booking(understanding, context):
+        return _result(context, same)
     if context.outcome in REOPENABLE and intent in REQUESTS:
         if context.shipment_check == "unchecked":
             return _result(context, action=Action("check_shipment"))

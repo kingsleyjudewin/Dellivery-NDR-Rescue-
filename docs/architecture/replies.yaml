@@ -315,3 +315,18 @@ being_returned:
   hi: "यह ऑर्डर वापस भेजा जा रहा है। हमारी टीम इसमें आपकी मदद करेगी।"
   hinglish: "Yeh order wapas bheja ja raha hai. Hamari team isme aapki madad karegi."
   ta: "இந்த ஆர்டர் திருப்பி அனுப்பப்படுகிறது. இது குறித்து எங்கள் குழு உங்களுக்கு உதவும்."
+no_booking:
+  en: "No delivery day is booked for this order yet."
+  hi: "इस ऑर्डर के लिए अभी कोई डिलीवरी दिन बुक नहीं है।"
+  hinglish: "Is order ke liye abhi koi delivery day book nahi hai."
+  ta: "இந்த ஆர்டருக்கு இன்னும் டெலிவரி நாள் பதிவு செய்யப்படவில்லை."
+your_address:
+  en: "Your updated address: {line1}, near {landmark}, {pincode}."
+  hi: "आपका नया पता: {line1}, {landmark} के पास, {pincode}।"
+  hinglish: "Aapka naya address: {line1}, {landmark} ke paas, {pincode}."
+  ta: "உங்கள் புதிய முகவரி: {line1}, {landmark} அருகில், {pincode}."
+address_unchanged:
+  en: "We have not changed the address on this order."
+  hi: "इस ऑर्डर का पता हमने नहीं बदला है।"
+  hinglish: "Is order ka address humne nahi badla hai."
+  ta: "இந்த ஆர்டரின் முகவரியை நாங்கள் மாற்றவில்லை."
