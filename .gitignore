@@ -30,5 +30,3 @@ tms_probe_report*.json
 
 # Synthetic, with no real phone or address
 !/tests/data/hard_messages.jsonl
-.neon
-node_modules/
