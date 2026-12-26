@@ -197,7 +197,8 @@ def test_chat_link(world):
     first = check(world.client.post(path, json={"text": "tomorrow evening", "client_id": "a"}), "/api/chat/{token}", "post")
     again = world.client.post(path, json={"text": "tomorrow evening", "client_id": "a"}).json()
     assert first == again and len(world.client.get(path).json()["messages"]) == 4
-    assert world.client.get(path[:-2] + "00").status_code == 404
+    changed = path[:-2] + ("11" if path.endswith("00") else "00")  # always differs from the real one
+    assert world.client.get(changed).status_code == 404
     assert world.client.get("/api/chat/" + case).status_code == 404  # an id alone is not a link
 
 
