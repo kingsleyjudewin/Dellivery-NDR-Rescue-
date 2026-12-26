@@ -3,7 +3,9 @@
 Recovers failed deliveries (NDRs) by chat, in English, Hindi, Hinglish and Tamil. A pilot on the TMS sandbox:
 it has a web chat page and sends nothing to phones. A booked rescue is not a confirmed delivery.
 
-**Live link:** _not deployed yet_
+**Live link:** <https://dellivery-rescue.onrender.com> (desk at `/desk`; a sleeping free server takes about a minute to wake)
+
+Discovery note: `docs/DISCOVERY.md`. Note to the client: `NOTE.md`.
 
 ## Architecture
 1. One Python app (FastAPI) serves the API, the desk console (React) and the customer chat page.
@@ -39,13 +41,40 @@ Deploying at ₹0: `docs/DEPLOY.md`.
     uv run python scripts/eval_hard.py                        # real model
 
 ## Results
-_Final test, hard-set and live results go here after the live run._
+Each line is a separate run; do not add them up.
+
+**25 December 2026** (app run locally, live sandbox and model unless said)
+| Run | Result | Report |
+|---|---|---|
+| 37 conversations through the evaluation endpoints | 34 passed; 29 TMS writes verified | `docs/EVAL_LIVE.md` |
+| Gold set, real model, simulated TMS (not held out) | Action 100% of 274, no wrong write | `docs/EVAL_AI.md` |
+| Word list only, simulated TMS | Action 91.2%, no wrong write | `docs/EVAL_BACKUP.md` |
+| Hard set, first score, simulated TMS | 54 of 60; 3 failures scored as wrong writes, one of them a scoring mismatch | `docs/EVAL_HARD_FIRST.md` |
+| Hard set, backup model only, after fixes | 47 of 60; 2 wrong writes | `docs/EVAL_HARD_GROQ.md` |
+
+**26 December 2026** (the deployed app, real browser, live sandbox; 14 free-text messages)
+| Test | Result |
+|---|---|
+| While the sandbox refused all writes (about 16:30 until between 16:52 and 17:01 IST) | Customers heard "noted, will confirm shortly", never "booked"; replies took about 70 s |
+| Booking, address, payment and STOP saved during the outage | All arrived after it, each exactly once |
+| New booking, address, online payment, return, STOP on a separate key | PASS, one change each in the TMS |
+| Takeover, second operator refused, silence, hand back | PASS |
+| Inbox filters, analytics counts, phone width, sign out | PASS |
+| Worker contacting new failures after the fix | PASS: 50 new cases, the two pilot brands only |
+
+Writes were tested live on the build of `a5b0937`. The one later change (`c4bfd77`, never send an expired booking)
+is tested against a simulated TMS only. Also not tested live: a desk screen showing an unanswered write, an expired
+desk session, and the Hinglish change-of-slot, discount and return chats in the browser.
 
 ## Limits
 - No WhatsApp or SMS. No delivery status from the TMS, so no delivery or RTO figures.
 - Free hosting sleeps: new NDRs wait until someone uses the app or the webhook calls.
 - Free model tiers: 15 requests a minute, frequent timeouts.
+- While the TMS is failing, a confirmation can take about 70 s to answer.
+- A write still unsent after 30 minutes goes to the desk; it is not retried after that.
+- Signing out removes the browser's cookie; a copied cookie still works until it expires (12 hours).
+- An English address request can be answered in the NDR's language.
 - Removing personal details before the model call is not complete (see `docs/architecture/05_AGENT.md`).
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed to the customer later.
 - One shared desk password. One instance only. Hindi, Hinglish and Tamil unchecked by a native speaker.
-- A failed TMS write was never seen on the sandbox; that path is tested only against a fake.
+- Failed writes were seen live once, during the outage of 26 December.
