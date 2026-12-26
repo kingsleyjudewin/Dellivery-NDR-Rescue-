@@ -17,7 +17,7 @@ from app.api import chat as chat_api
 from app.api import desk as desk_api
 from app.api import eval as eval_api
 from app.api import hooks as hooks_api
-from app.api.common import Refused, error_response
+from app.api.common import FailedLogins, Refused, error_response
 from app.cases import store
 from app.cases.desk import Desk
 from app.cases.service import Service
@@ -85,6 +85,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.service = build_service(settings, pool, tms_http, llm_http)
                 app.state.visitors = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.logins = Limiter(limit=LOGINS_PER_MINUTE)
+                app.state.failed_logins = FailedLogins()
                 app.state.chatters = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.hinters = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.worker, app.state.desk, task = None, None, None

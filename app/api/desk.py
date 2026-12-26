@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app import logs, metrics
 from app.api import links
-from app.api.common import Refused, limit, read_body
+from app.api.common import Refused, is_https, limit, read_body
 from app.cases import desk as desk_actions
 from app.cases import store
 
@@ -64,12 +64,15 @@ async def login(request: Request, response: Response):
     settings = _settings(request)
     await limit(request, request.app.state.logins)
     body = await read_body(request, Login)
+    if not await request.app.state.failed_logins.turn():
+        raise Refused(429, "rate_limited", "Too many failed sign-ins. Try again shortly.")
     if not hmac.compare_digest(body.password.encode(), settings.desk_password.encode()):
         raise Refused(401, "wrong_password", "Wrong password.")
+    request.app.state.failed_logins.succeeded()
     operator = body.operator.strip()
     token = links.make(settings.cookie_secret, "desk", operator, int(time.time()) + links.DESK_HOURS * 3600)
     response.set_cookie(COOKIE, token, max_age=links.DESK_HOURS * 3600, httponly=True, samesite="strict",
-                        secure=request.url.scheme == "https", path="/api/desk")
+                        secure=is_https(request), path="/api/desk")
     return {"operator": operator}
 
 
@@ -77,7 +80,7 @@ async def login(request: Request, response: Response):
 async def logout(request: Request, response: Response):
     _settings(request)  # no sign-in needed: it only removes the caller's own cookie
     response.delete_cookie(COOKIE, path="/api/desk", httponly=True, samesite="strict",
-                           secure=request.url.scheme == "https")
+                           secure=is_https(request))
     return {"ok": True}
 
 
