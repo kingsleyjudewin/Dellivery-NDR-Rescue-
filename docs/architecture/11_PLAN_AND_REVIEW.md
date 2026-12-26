@@ -43,17 +43,16 @@ Priority: P0 is steps 1 to 7. P1 is 8 and 10. P2 is 9 and 11. P3 is voice. Exclu
 | Evaluator | Address wording stored outside the repo | `replies.yaml` | All four languages checked |
 
 ## Gates
-| Gate | Result | Note |
+As judged on 25 December, before the code existed, with what changed by 27 December.
+| Gate | 25 December | 27 December |
 |---|---|---|
-| 1 Requirement coverage | Pass for known requirements | R20 is blocked: official brief not supplied |
-| 2 Domain correctness | Pass | One function changes stage |
-| 3 Integration correctness | **Open** | TMS responses are unverified until the probe runs |
-| 4 AI safety | Pass by design | The LLM cannot act |
-| 5 Reliability | Pass by design; database part tested | App tests still to come |
-| 6 Security | Pass for a pilot | Shared desk password is not production grade |
-| 7 Performance | Pass by design | LLM and TMS times unmeasured |
-| 8 Testability | Pass | Every requirement except R20 has a pass condition |
-| 9 Feasibility | **At risk** | About 30 hours for one person; the cut order is essential |
-| 10 Consistency | Pass | OpenAPI, diagrams, schema, wording, vocabulary and transitions checked by script. Behaviour is untested until the code exists |
-
-Steps 2 and 4 can start now. Step 3 must not be called finished until Gate 3 closes.
+| 1 Requirement coverage | Pass for known requirements | The brief arrived on 26 December; see the root README |
+| 2 Domain correctness | Pass | Unchanged |
+| 3 Integration correctness | Open | Closed: the sandbox was probed and used live |
+| 4 AI safety | Pass by design | Unchanged: the model cannot act |
+| 5 Reliability | Database part tested | Application tests pass, including 100 lost responses |
+| 6 Security | Pass for a pilot | Unchanged: a shared desk password is not production grade |
+| 7 Performance | Pass by design | Times measured in `docs/EVAL_AI.md` and `EVAL_LIVE.md`; no load test on the host |
+| 8 Testability | Pass | Unchanged |
+| 9 Feasibility | At risk | Built in the time |
+| 10 Consistency | Pass | Checked by `checks/check_docs.py` |

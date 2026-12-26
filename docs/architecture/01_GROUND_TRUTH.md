@@ -6,10 +6,10 @@ Labels: **F** verified fact, **R** requirement, **A** assumption, **U** unknown.
 | Source | State |
 |---|---|
 | Client brief, kick-off transcript, README, 2,000 events, 300 conversations | Read in full |
-| TMS documentation | Read. Live behaviour untested; this workspace cannot reach the host |
+| TMS documentation | Read, then probed live on 25 December (`TMS_FINDINGS.md`) |
 | Existing repository | None supplied; greenfield |
 | Official rules page | Read: four criteria, no weights |
-| Round 2 brief with marks | Not supplied |
+| Round 2 brief with marks | Supplied 26 December; features against it are listed in the root README |
 
 ## Requirements
 | Label | Statement | Source |
@@ -59,6 +59,8 @@ Labels: **F** verified fact, **R** requirement, **A** assumption, **U** unknown.
 Tested on the sandbox on 25 December: **A1 is false**, A2 and A3 are true. U1, U2 and U7 are answered in `TMS_FINDINGS.md`; U6 was not observed.
 
 ## Unknowns
+As raised on 25 December. Since then: U1, U2 and U7 were answered by the sandbox, U3 by the brief, and U5 is set by the operator. U8 is answered for Tamil replies only. U4 and U6 are open.
+
 | ID | Question | Who or what answers it | Blocks |
 |---|---|---|---|
 | U1 | Response shapes for NDR, shipment, pincode and errors | `tms_probe.py` | `tms/verify.py` |

@@ -198,9 +198,10 @@ A later request on a closed case starts a linked case at `new`.
 flowchart LR
   G[GitHub repo] -- deploy --> R
   subgraph Render
-    R[Web instance, always on]
-    P[(Paid Postgres)]
+    R[Free web instance, sleeps when unused]
   end
+  K[Free pinger] -- GET /ping --> R
+  P[(Free Postgres, Neon)]
   R --> P
   R --> T[TMS sandbox]
   R --> L[LLM]

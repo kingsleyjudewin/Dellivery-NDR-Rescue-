@@ -2,7 +2,7 @@
 
 Single source of truth for building the product. Read this file first.
 
-**Status, 25 Dec 2026:** Phase 1 is built: foundation and pure decision logic, unit tested only. No TMS client, LLM client, eval endpoint, worker or console exists. The database schema is tested on PostgreSQL 16. The TMS contract is documented but not yet tested live, so Gate 3 is open (see 11).
+**Status, 27 Dec 2026:** built and deployed: both evaluation endpoints, the TMS client and writer, the AI step, the worker, the desk console and the chat page. What is proven, offline and live, is in `10_TESTS_AND_TRACEABILITY.md`; a shorter picture of the code is `ARCHITECTURE.md` in the repository root.
 
 ## The system in one paragraph
 A failed delivery arrives from the TMS. The agent messages the customer in their language, works out what they want, repeats it back with a real date or address, and waits for a yes. Code then writes one change to the TMS, confirms it, and only then tells the customer. The NDR desk can see everything and take over at any time.
@@ -20,7 +20,7 @@ A failed delivery arrives from the TMS. The agent messages the customer in their
 | AI | One structured LLM call per message; replies are approved wording | Accurate on open phrasing, unable to make promises | 004 |
 | TMS writes | Save first, stable key, retry the same request, read back | Lost responses must not double-book | 005 |
 | Background work | A loop in the same process, with Postgres as the work list | No Redis; survives restarts | 006 |
-| Hosting | One always-on web instance and one paid Postgres | Free tiers sleep or expire before 31 Jan | see 09 |
+| Hosting | One free web instance, a free pinger and a free Postgres | Total cost must be ₹0; free servers sleep | see 09 |
 
 ## Decisions that differ from the request
 | Requested | Decision | Reason |
