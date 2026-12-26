@@ -1,0 +1,28 @@
+# The offline tests: a throwaway database, fake TMS and fake AI. No secrets, no outside services.
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dellivery
+          POSTGRES_PASSWORD: local-dev-only  # this database lives only for the run
+          POSTGRES_DB: dellivery
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U dellivery" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install uv==0.12.6
+      - run: uv sync --frozen
+      - run: uv run pytest -q
+      - run: uv run python docs/architecture/checks/check_docs.py
