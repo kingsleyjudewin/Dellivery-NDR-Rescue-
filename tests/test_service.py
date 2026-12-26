@@ -41,7 +41,7 @@ def test_an_address_is_parsed_locally_checked_and_written(empty_database):
         case, _ = await w.start(reason="ADDRESS_ISSUE")
         asked = await w.say(case, ADDRESS)
         assert "Flat 4B" in asked[0] and "560038" in asked[0] and w.script.seen == []
-        assert await w.say(case, "yes") == [TEMPLATES["done_address"]["en"]]
+        assert await w.say(case, "yes") == [TEMPLATES["done_address"]["en"], TEMPLATES["ask_day_slot"]["en"]]
         assert w.fake.shipments["AWB1"]["address"]["line1"] == "Flat 4B, Rose Apartments"
         draft = (await w.rows("SELECT draft FROM cases"))[0][0]
         assert not {"line1", "landmark", "pincode"} & set(draft)  # removed when the case closed

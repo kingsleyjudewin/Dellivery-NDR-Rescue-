@@ -211,7 +211,7 @@ async def advance(conn, case_id, from_stage: str, to_stage: str, version: int, o
         " next_action_at = CASE WHEN %s IN ('awaiting_customer','awaiting_confirmation')"
         "                       THEN now() + make_interval(mins => %s) END,"
         # A closed case keeps the date and slot it agreed, never the address.
-        " draft = CASE WHEN %s THEN draft - 'line1' - 'landmark' - 'pincode' ELSE draft END"
+        " draft = CASE WHEN %s THEN draft - 'line1' - 'landmark' - 'pincode' - 'city' ELSE draft END"
         " WHERE id=%s AND stage=%s AND version=%s",
         (to_stage, outcome, closing, to_stage, REMINDER_MINUTES, closing, case_id, from_stage, version))
     return result.rowcount == 1

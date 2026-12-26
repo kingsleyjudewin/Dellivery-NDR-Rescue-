@@ -378,6 +378,8 @@ def _closed(understanding: Understanding, context: DecisionContext) -> Decision:
         return _result(context, "done_opt_out", action=Action("opt_out"))
     if intent == "acknowledge":  # repeat the outcome once, and give the desk nothing to do
         return _result(context) if context.outcome_repeated else _result(context, _outcome_reply(context))
+    if intent == "no" and context.outcome in ("address", "prepaid"):
+        return _result(context)  # no delivery day wanted: the saved change stands
     if intent == "question" and (about := _about_result(understanding.question, context)):
         return _result(context, about)
     if same := _same_booking(understanding, context):

@@ -59,7 +59,8 @@ def prepare(text: str, case: Case) -> Prepared:
         if is_phrase(text, phrases(answer)):
             if case.pending:
                 return _local(text, answer)
-            return _local(text, "acknowledge" if case.closed and answer == "yes" else "unclear")
+            declined = case.asked == "day"  # "no" to "which day?" leaves the change as it is
+            return _local(text, "acknowledge" if case.closed and (answer == "yes" or declined) else "unclear")
     if case.pending:  # several yes phrases together, such as "haan ji sahi hai", are still a yes
         for answer in ("yes", "no"):
             if made_of(text, phrases(answer)):

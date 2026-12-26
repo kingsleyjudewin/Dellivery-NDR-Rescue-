@@ -25,7 +25,8 @@ log = logging.getLogger("app.cases")
 CITY_LANGUAGE = {"chennai": "ta", "coimbatore": "ta", "bengaluru": "en", "hyderabad": "en", "pune": "en",
                  "delhi": "hi", "jaipur": "hi", "lucknow": "hi", "mumbai": "hi", "patna": "hi"}  # 01
 ADDRESS_QUESTIONS = {"ask_address": "address", "ask_line1": "line1", "ask_landmark": "landmark",
-                     "ask_pincode": "pincode", "pincode_not_served": "pincode", "ask_city": "city"}
+                     "ask_pincode": "pincode", "pincode_not_served": "pincode", "ask_city": "city",
+                     "ask_day_slot": "day"}
 CONFIRMING = {"reattempt": "slot", "address": "address", "prepaid": "prepaid", "rto": "rto"}
 DONE = {"reattempt": "done_reattempt", "address": "done_address", "prepaid": "done_prepaid", "rto": "done_return"}
 CORRECTABLE = {"address": ("NOT_SERVICEABLE", "BAD_PINCODE"), "reattempt": ("SUNDAY", "BAD_DATE", "BAD_SLOT")}
@@ -93,7 +94,8 @@ class Service:
             action = write["action"]
             params = {"date": date.fromisoformat(write["body"]["date"]), "slot": write["body"]["slot"]} \
                 if action == "reattempt" else {}
-            await self._finish(case, None, [Reply(DONE[action], params)], case["draft"], stage="closed", outcome=action)
+            said = [Reply(DONE[action], params), *await self._next_step(case, action, deadline_in(10))]
+            await self._finish(case, None, said, case["draft"], stage="closed", outcome=action)
         else:
             reason = "write_rejected" if write and write["status"] == "rejected" else "write_review"
             await self._finish(case, None, [Reply("to_desk")], case["draft"], stage="executing", handoff=reason)
@@ -270,7 +272,8 @@ class Service:
         result = await self.writer.run(await self.tms_for(case["tenant_id"]), write_id, deadline)
         if result.status in ("acknowledged", "verified"):
             done = Reply(DONE[action], {"date": draft.date, "slot": draft.slot} if action == "reattempt" else {})
-            return await self._finish(case, message_id, [done], saved, stage="closed", outcome=action)
+            said = [done, *await self._next_step(case, action, deadline)]
+            return await self._finish(case, message_id, said, saved, stage="closed", outcome=action)
         if result.error == RETURNED:
             return await self._being_returned(case, message_id, saved)
         if result.status in ("pending", "unknown"):
@@ -284,6 +287,21 @@ class Service:
             return await self._finish(case, message_id, [reply], saved, stage="awaiting_customer")
         reason = "write_rejected" if result.status == "rejected" else "write_review"
         return await self._finish(case, message_id, [Reply("to_desk")], saved, stage="executing", handoff=reason)
+
+    async def _next_step(self, case, action, deadline) -> list[Reply]:
+        """After an address or payment change, ask which day if no delivery is booked.
+
+        The change is already saved and the case closes with it, so silence costs nothing: no reminder
+        and no desk case. An answer opens a linked case, and nothing is booked without its own yes.
+        """
+        if action not in ("address", "prepaid") or await store.return_held(self.pool, case["tenant_id"], case["awb"]):
+            return []
+        try:
+            shipment = await (await self.tms_for(case["tenant_id"])).get_shipment(case["awb"], deadline)
+        except TmsError:
+            return []  # not knowing whether one is booked, do not offer another
+        booked = shipment is None or shipment.get("next_attempt") or returned(shipment)
+        return [] if booked else [Reply("ask_day_slot")]
 
     async def _being_returned(self, case, message_id, draft) -> list[str]:
         return await self._finish(case, message_id, [Reply("being_returned")], draft, stage="executing",
