@@ -160,7 +160,7 @@ reminder:
   hi: "आपके {brand} ऑर्डर के बारे में याद दिला रहे हैं।"
   hinglish: "Aapke {brand} order ke baare mein ek reminder."
   ta: "உங்கள் {brand} ஆர்டர் குறித்த நினைவூட்டல்."
-# Added with the 25 Dec clarifications. Hindi, Hinglish and Tamil are PROVISIONAL until a native speaker checks them.
+# Added with the 25 Dec clarifications. Hindi and Hinglish are PROVISIONAL until a native speaker checks them (Tamil replies reviewed 26 Dec 2026).
 offer_slot_passed:
   en: "That time has already passed. Shall we come on {date}, {slot}?"
   hi: "वह समय निकल चुका है। क्या {date}, {slot} को भेजें?"

@@ -32,7 +32,7 @@ brand ₹150 to ₹200.
 ## Assumptions still open
 - A web chat page stands in for WhatsApp or SMS.
 - The judge's and client's reply timeout is unknown; a confirmation can take about 70 s while the TMS is failing.
-- No native speaker has checked the Hindi, Hinglish or Tamil.
+- A native speaker reviewed the Tamil replies on 26 December 2026 and changed nothing. Hindi and Hinglish have not been reviewed by a native speaker, and neither have the words the app recognises by itself.
 
 ## Questions for the client
 1. WhatsApp or SMS, and who owns the business number and templates?

@@ -81,5 +81,5 @@ showing an unanswered write, and an expired desk session.
 - The case page can show the earlier TMS status for up to a minute after a confirmed write.
 - Removing personal details before the model call is not complete (see `docs/architecture/05_AGENT.md`).
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed to the customer later.
-- One shared desk password. One instance only. Hindi, Hinglish and Tamil unchecked by a native speaker.
+- One shared desk password. One instance only. A native speaker reviewed the Tamil replies on 26 December 2026 and changed nothing. Hindi and Hinglish have not been reviewed by a native speaker, and neither have the words the app recognises by itself.
 - Failed writes were seen live once, during the outage of 26 December.

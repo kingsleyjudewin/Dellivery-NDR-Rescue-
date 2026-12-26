@@ -17,7 +17,7 @@ Removing the setting covers every brand. The evaluation endpoints accept any bra
 ## What is not done
 - **No message reaches a phone.** Customers use a web chat link; there is no WhatsApp or SMS connection.
 - Free hosting: **new NDRs are not picked up while nobody is using the app**, so "within 30 minutes" is not met.
-- One shared desk password. No native speaker has checked the Hindi, Hinglish or Tamil.
+- One shared desk password. A native speaker reviewed the Tamil replies on 26 December 2026 and changed nothing. Hindi and Hinglish have not been reviewed by a native speaker, and neither have the words the app recognises by itself.
 - The free AI service is often slow or unavailable; a word list then handles simple replies.
 
 ## Where the brief and the call pull apart
