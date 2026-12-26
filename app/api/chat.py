@@ -1,17 +1,40 @@
 """The customer's chat page: a signed link to one conversation, using the same handler as evaluation."""
 import hmac
+import time
 from collections.abc import Callable
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from app.agent import privacy
 from app.agent.privacy import hide_numbers
 from app.api import links
 from app.api.common import Refused, limit, read_body
 from app.cases import store
 from app.cases.service import NotFound, deadline_in
+from app.tms.limiter import Limiter
 
 router = APIRouter(prefix="/api/chat")
+
+# The reviewer password is public and opens these pages, and each message may cost a model call.
+MESSAGES, WINDOW_SECONDS = 20, 600
+TOO_MANY = "Too many messages. Please wait a few minutes, then send again. STOP still works."
+
+
+def message_limiter() -> Limiter:
+    """Customer messages per order, from the chat page only. In memory, so one process is assumed (07)."""
+    return Limiter(limit=MESSAGES, window=WINDOW_SECONDS)
+
+
+async def _count(request: Request, case_id: str, text: str) -> None:
+    """Refuses the message once the order has had its share. STOP is never counted or refused."""
+    case = await store.newest(request.app.state.pool, case_id)
+    stop = privacy.prepare(text, privacy.Case(case["reason_code"])).understanding
+    if stop and stop.intent == "opt_out":
+        return
+    order = f"{case['tenant_id']}:{case['ndr_id']}"  # every link to this order shares one count
+    if not await request.app.state.chat_messages.acquire(order, time.monotonic()):
+        raise Refused(429, "too_many_messages", TOO_MANY)
 
 
 class Send(BaseModel):
@@ -56,6 +79,7 @@ async def send(token: str, request: Request):
     body = await read_body(request, Send)
     if not body.text.strip():
         raise Refused(422, "invalid_request", "The message is empty.")
+    await _count(request, case_id, body.text)
     state = request.app.state
     try:
         texts = await state.service.handle_message(case_id, body.text, deadline_in(state.settings.eval_budget_seconds),

@@ -88,6 +88,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.logins = Limiter(limit=LOGINS_PER_MINUTE)
                 app.state.failed_logins = FailedLogins()
                 app.state.chatters = Limiter(limit=REQUESTS_PER_MINUTE)
+                app.state.chat_messages = chat_api.message_limiter()
                 app.state.hinters = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.worker, app.state.desk, task = None, None, None
                 if settings.tms_api_key:

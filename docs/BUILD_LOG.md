@@ -38,6 +38,8 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Review, 26 Dec | "give it to ramesh" and "at whitefield" reached the AI | Clue words were followed only before capitals | Masked after the clue in any case and three scripts | 6931af5 |
 | Review, 27 Dec | The reviewer saw "Date: [number]" on a booked case | The phone-number mask also matched 2026-12-28 | A plain date is left as it is; test added | |
 | Review, 27 Dec | The Command Center was wider than a 390 px screen | Grid columns grew to fit their longest line | Columns may shrink; checked in Chrome | |
+| Review, 27 Dec | The judges' steps said to take over after booking, when the case is already closed | Written without walking the steps | Takeover comes before the yes; walked in two browser windows | |
+| Review, 27 Dec | The public login's chat page had no limit on AI use per order | Only requests per address were limited | 20 messages per order in 10 minutes; STOP and evaluation not limited | |
 | 26 Dec | The Docker image left out the new brand file | `.dockerignore` allows named paths only | Added; found by building the image before the push | 5470bc7 |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now

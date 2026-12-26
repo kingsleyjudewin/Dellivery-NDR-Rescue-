@@ -40,9 +40,9 @@ Runs `handle_message`. A closed conversation's id keeps working: it is handled b
 | Method and path | Access | Effect |
 |---|---|---|
 | GET /healthz | Public | Database reachable, last worker run |
-| GET, POST /api/chat/{token} | Signed link | Customer chat page; same handler as eval |
+| GET, POST /api/chat/{token} | Signed link | Customer chat page; same handler as eval. At most 20 customer messages per order in 10 minutes (429); STOP is not counted |
 | POST /api/hooks/ndr/{secret} | Secret path | Hint only: reads the AWB, then fetches the NDR from the TMS |
-| POST /api/desk/login | Password | Sets a signed cookie holding the operator name. The reviewer password gives the name `reviewer`: it may only read, take over and hand back (403 otherwise), and sees no phone number. Its chat link hides phone numbers, lasts 12 hours and ends when that password changes |
+| POST /api/desk/login | Password | Sets a signed cookie holding the operator name. The reviewer password gives the name `reviewer`: it may read, take over and, on a case it holds, reply, hand back and close. Actions, check and release are refused (403). It sees no phone number. Its chat link hides phone numbers, lasts 12 hours and ends when that password changes |
 | GET /api/desk/cases, /cases/{id} | Cookie | List and detail |
 | POST /api/desk/cases/{id}/takeover | Cookie | 409 with the owner's name if already taken |
 | POST /api/desk/cases/{id}/messages | Cookie, owner | Manual reply; refused after opt-out |

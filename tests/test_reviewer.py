@@ -1,4 +1,4 @@
-"""The reviewer login: a public password that can view, filter and take over, and never sees a phone number."""
+"""The reviewer login: a public password that can view, take over and answer, and never sees a phone number."""
 import re
 from pathlib import Path
 
@@ -114,11 +114,59 @@ def test_the_reviewer_still_sees_cost_per_rescue(world):
 def test_the_console_turns_off_each_control_the_server_refuses():
     page = (Path(__file__).parents[1] / "web" / "src" / "Case.tsx").read_text()
     for control in ('(c.limit\n            ? <Card title="Act for the customer">',       # actions
-                    '(c.limit\n              ? <span className="label">Check TMS again',  # check and release
-                    'disabled={!!c.limit} title={c.limit} onClick={() => setClosing(true)}',  # close
-                    'disabled={!mine || !!c.limit} onChange',                              # reply box
-                    'disabled={!mine || !!c.limit || !text.trim()'):                       # send
+                    '(c.limit\n              ? <span className="label">Check TMS again'):  # check and release
         assert control in page, control
+    assert page.count("c.limit") == 4, "no other control is turned off for the reviewer"
+
+
+def events(world, case) -> list[tuple[str, str]]:
+    return [(e["type"], e["actor"]) for e in world.client.get(f"/api/desk/cases/{case}").json()["events"]]
+
+
+def test_the_reviewer_replies_on_a_case_it_holds_and_the_customer_sees_it(world):
+    case = world.start()
+    url = chat_link(world, case)
+    review(world)
+    world.desk(case, "takeover")
+    sent = world.desk(case, "messages", {"text": "We are looking at your order."})
+    assert sent.status_code == 200 and sent.json()["sender"] == "operator", sent.text
+    assert ("operator_replied", "operator:reviewer") in events(world, case)
+    last = world.client.get(url).json()["messages"][-1]
+    assert (last["sender"], last["text"]) == ("operator", "We are looking at your order.")
+
+
+def test_the_reviewer_closes_a_case_it_holds(world):
+    case = world.start()
+    review(world)
+    world.desk(case, "takeover")
+    closed = world.desk(case, "close", {"note": "spoke to the customer"})
+    assert closed.status_code == 200 and closed.json()["stage"] == "closed", closed.text
+    assert ("closed", "operator:reviewer") in events(world, case)
+
+
+@pytest.mark.parametrize("verb, body", [("messages", {"text": "hi"}), ("close", {"note": "x"})])
+@pytest.mark.parametrize("holder", [None, "Asha"])
+def test_the_reviewer_cannot_send_or_close_on_a_case_it_does_not_hold(world, verb, body, holder):
+    case = world.start()
+    if holder:
+        world.login(holder)
+        world.desk(case, "takeover")
+    review(world)
+    before = world.client.get(f"/api/desk/cases/{case}").json()
+    refused = world.desk(case, verb, body)
+    assert refused.status_code == 409, refused.text
+    after = world.client.get(f"/api/desk/cases/{case}").json()
+    assert (after["stage"], after["messages"]) == (before["stage"], before["messages"])
+
+
+def test_the_reviewer_cannot_send_after_an_opt_out(world):
+    case = world.start()
+    review(world)
+    world.desk(case, "takeover")
+    world.say(case, "STOP")
+    refused = world.desk(case, "messages", {"text": "one more thing"})
+    assert refused.status_code == 409, refused.text
+    assert "one more thing" not in world.client.get(f"/api/desk/cases/{case}").text
 
 
 def test_the_reviewer_takes_over_and_the_timeline_says_reviewer(world):
@@ -133,11 +181,10 @@ def test_the_reviewer_takes_over_and_the_timeline_says_reviewer(world):
     assert handed.status_code == 200 and handed.json()["owner"] == "agent"
 
 
-@pytest.mark.parametrize("verb, body", [("messages", {"text": "hi"}), ("close", {"note": "x"}),
-                                        ("actions", {"action": "rto"}),
+@pytest.mark.parametrize("verb, body", [("actions", {"action": "rto"}),
                                         ("writes/00000000-0000-0000-0000-000000000000/check", None),
                                         ("writes/00000000-0000-0000-0000-000000000000/release", {"reason": "x"})])
-def test_the_reviewer_cannot_send_write_close_or_release(world, verb, body):
+def test_the_reviewer_cannot_change_a_booking_check_or_release(world, verb, body):
     case = world.start()
     review(world)
     world.desk(case, "takeover")

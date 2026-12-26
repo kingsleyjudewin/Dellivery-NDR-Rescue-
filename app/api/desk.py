@@ -21,8 +21,8 @@ router = APIRouter(prefix="/api/desk")
 
 COOKIE = "desk"
 VIEWS = ("needs_you", "waiting", "rescued", "closed")
-REVIEWER = "reviewer"  # its password is public: it may look, filter and take over, and hand its own cases back
-REVIEWER_LIMIT = "Review login: off. It can view, filter, take over and hand back."
+REVIEWER = "reviewer"  # its password is public: it may look, filter, take over and, on a case it holds, reply, hand back and close
+REVIEWER_LIMIT = "Off for the review login: changing a booking and checking the TMS are for the desk."
 
 
 class Login(BaseModel):
@@ -234,7 +234,7 @@ async def _change(request: Request, case_id: str, model, change, reviewer_may: b
     """Sign in, find, read the body, do it. A refusal from the desk rules is a 409."""
     operator = _operator(request)
     if operator == REVIEWER and not reviewer_may:
-        raise Refused(403, "reviewer_limit", "The reviewer login can view, filter and take over only.")
+        raise Refused(403, "reviewer_limit", "The reviewer login cannot change a booking or check the TMS.")
     row = await _find(request, case_id)
     body = await read_body(request, model) if model else None
     try:
@@ -251,7 +251,8 @@ async def takeover(case_id: str, request: Request):
 
 @router.post("/cases/{case_id}/messages")
 async def message(case_id: str, request: Request):
-    _, _, saved = await _change(request, case_id, Text, lambda desk, row, who, body: desk.reply(row, who, body.text))
+    _, _, saved = await _change(request, case_id, Text, lambda desk, row, who, body: desk.reply(row, who, body.text),
+                               reviewer_may=True)
     return _message(saved)
 
 
@@ -283,7 +284,8 @@ async def handback(case_id: str, request: Request):
 
 @router.post("/cases/{case_id}/close")
 async def close(case_id: str, request: Request):
-    await _change(request, case_id, Note, lambda desk, row, who, body: desk.close(row, who, logs.redact(body.note)))
+    await _change(request, case_id, Note, lambda desk, row, who, body: desk.close(row, who, logs.redact(body.note)),
+                  reviewer_may=True)
     return _row(await _find(request, case_id))
 
 

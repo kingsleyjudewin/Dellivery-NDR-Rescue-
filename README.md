@@ -8,17 +8,22 @@ it has a web chat page and sends nothing to phones. A booked rescue is not a con
 ## Test login
 Desk console: <https://dellivery-rescue.onrender.com/desk>. Type any name, and the password `judge-dellivery-2026`.
 
-This reviewer login is meant to be public. It can view, filter, take over a case, hand it back and open the
-customer's chat. From the desk it cannot send messages, change or close a case. It sees no phone numbers, and the
-chat page it opens hides them too.
+This reviewer login is meant to be public. It can view, filter, take over a case and open the customer's chat. On a
+case it holds it can reply, hand back and close. It cannot change a booking, address or payment from the desk, or
+check or release a TMS write. It sees no phone numbers, and the chat page it opens hides them too.
 
 ### Play the customer and the desk
 1. **Desk window:** sign in, open **Shipments**, then the **Waiting** tab, and open a case whose reason is
    "Not reachable". On the Shipment card, open **Customer chat** and put that tab in a second window beside the first.
-2. **Customer window:** send `tomorrow evening`, then `yes` when asked. Within a few seconds the desk window shows
-   both messages, what was read from them, and the booking under **TMS write-back**.
-3. **Desk window:** click **Take over**, then send anything in the customer window: the agent stays silent. Click
-   **Hand back to agent** and send again: it answers. Please hand back what you take over.
+2. **Customer window:** send `tomorrow evening`. The agent asks you to confirm. Do not answer yet: the desk window
+   now shows your message and what was read from it.
+3. **Desk window:** click **Take over**, type a reply and click **Send**.
+4. **Customer window:** your desk reply appears within a few seconds. Send anything back: the agent stays silent.
+5. **Desk window:** click **Hand back to agent**. In the customer window send `tomorrow evening`, then `yes`: the
+   desk window shows the booking under **TMS write-back**, and the case closes.
+
+Please hand back what you take over. **Close case** ends a case for good. The chat page takes at most 20 messages
+for an order in 10 minutes.
 
 ## Try a conversation
 The two evaluation endpoints are open. Use a sandbox key of your own, so nothing is shared:
@@ -112,7 +117,8 @@ Each line is a separate run; do not add them up.
 masking, the Sunday and short-pincode replies, the console's measure names and per-brand settings.
 
 **27 December 2026** (offline tests and a local build in Chrome at 1440 and 390 px, fake TMS and AI): the
-reviewer's chat link, the controls turned off for the reviewer, and the reviewed Tamil Sunday line.
+reviewer's chat link and takeover with reply and close, the chat page's message limit, and the reviewed Tamil Sunday
+line.
 
 **25 December 2026** (app run locally, live sandbox and model unless said)
 | Run | Result | Report |
@@ -159,7 +165,7 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Repository, linked documents and pictures, signed out | PASS |
 | New failure with no desk page open and no calls from us (only the pinger) | PASS: created 22:25:00, messaged 22:32:09 IST, 7 minutes. One trial |
 
-Offline, without any model: 764 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
+Offline, without any model: 774 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
 The live results above are for the commits named with them; `/healthz` shows what is deployed now. Never seen live: the
 last-24-hours-first order, the limit of 10 places for older failures, and "Release".
 
@@ -186,5 +192,7 @@ showing an unanswered write, and an expired desk session.
 - Angry customers are given one contact, a public email set in `DESK_CONTACT`; no one is paged.
 - TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed later.
 - One shared desk password, and one public reviewer login. No per-person accounts. One instance only.
-- Anyone using the public reviewer login can open a case's chat and write as that customer, which can change
-  that sandbox shipment. The link lasts 12 hours.
+- Anyone using the public reviewer login can write as a case's customer or as its desk, which can change that
+  sandbox shipment, and can close a case. The chat link lasts 12 hours.
+- The chat page's limit of 20 messages is per order and resets when the server restarts. Many orders together can
+  still use up the free AI's 500 requests a day; the evaluation endpoints are not limited this way.
