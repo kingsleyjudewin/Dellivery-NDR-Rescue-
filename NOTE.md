@@ -21,7 +21,7 @@ a parcel reached anyone, and I cannot yet measure your RTO or re-attempt targets
 ## Where the brief and the call pull apart
 | Said | Also true | What I did |
 |---|---|---|
-| Reach every customer within 30 minutes | The agent holds 50 cases; the TMS allows 30 calls a minute | Within 30 minutes only when a place is free. Silent cases free places after 90 minutes, about 33 an hour |
+| Reach every customer within 30 minutes | The agent holds 50 cases; the TMS allows 30 calls a minute | New failures only, when a place is free. Failures over a day old get at most 10 places, about 7 an hour |
 | Reach every customer | 473 of 2,000 sample failures fall between midnight and 6 AM | No quiet hours unless you set them |
 | Silent customers go to the desk | 2,000 failures and few replies | Followed; the queue grows fast and needs staff or a rule |
 | Fewer returns, more delivered re-attempts | No delivery report exists | Count "rescues booked", and call them that |

@@ -310,6 +310,7 @@ class Worker:
 
     async def contact(self) -> int:
         """Open cases for new NDRs, never more than MAX_OPEN_CASES held by the agent. Returns how many.
+        Failures over a day old may hold at most BACKLOG_MAX_CASES of those places.
 
         Failures from the last 24 hours go before older ones. Within each, the brand holding the fewest cases goes first, so one brand cannot fill every place; within a brand,
         and between brands holding the same number, second attempts go first.
@@ -320,9 +321,12 @@ class Worker:
         """
         if not self.swept_once or self._quiet():
             return 0
-        open_cases = await self._rows("SELECT count(*) AS n FROM cases WHERE tenant_id=%s AND stage <> 'closed' AND owner='agent'",
-                                     (self.tenant,))
-        room = min(self.settings.max_open_cases - open_cases[0]["n"], 5)
+        cutoff = self.now() - RECENT
+        held = (await self._rows(
+            "SELECT count(*) AS n, count(*) FILTER (WHERE m.attempted_at < %s) AS old FROM cases c"
+            " JOIN ndrs m USING (tenant_id, ndr_id) WHERE c.tenant_id=%s AND c.stage <> 'closed' AND c.owner='agent'",
+            (cutoff, self.tenant)))[0]
+        room = min(self.settings.max_open_cases - held["n"], 5)
         if room <= 0:
             return 0
         brands = list(self.settings.pilot_brands)
@@ -331,10 +335,12 @@ class Worker:
             "  WHERE c.tenant_id=%s AND c.stage <> 'closed' AND c.owner='agent' GROUP BY m.brand),"
             " waiting AS (SELECT n.*, attempted_at >= %s AS recent, row_number() OVER (PARTITION BY brand, attempted_at >= %s"
             "  ORDER BY attempt_no DESC NULLS LAST, attempted_at) AS place FROM ndrs n WHERE tenant_id=%s AND pii_enc IS NOT NULL AND (%s OR brand = ANY(%s))"
-            "  AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.tenant_id=n.tenant_id AND c.ndr_id=n.ndr_id))"
-            " SELECT waiting.* FROM waiting LEFT JOIN held USING (brand)"
-            " ORDER BY recent DESC, coalesce(held.n, 0) + place, attempt_no DESC NULLS LAST, attempted_at LIMIT %s",
-            (self.tenant, self.now() - RECENT, self.now() - RECENT, self.tenant, not brands, brands, room))
+            "  AND NOT EXISTS (SELECT 1 FROM cases c WHERE c.tenant_id=n.tenant_id AND c.ndr_id=n.ndr_id)),"
+            " ordered AS (SELECT waiting.*, row_number() OVER (PARTITION BY recent ORDER BY coalesce(held.n, 0) + place,"
+            "  attempt_no DESC NULLS LAST, attempted_at) AS turn FROM waiting LEFT JOIN held USING (brand))"
+            " SELECT * FROM ordered WHERE recent OR turn <= %s ORDER BY recent DESC, turn LIMIT %s",
+            (self.tenant, cutoff, cutoff, self.tenant, not brands, brands,
+             max(0, self.settings.backlog_max_cases - held["old"]), room))
         opened = 0
         for row in waiting:
             try:

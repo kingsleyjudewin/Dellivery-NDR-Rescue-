@@ -60,9 +60,9 @@ The full list with commit ids is `docs/BUILD_LOG.md`. The ones worth telling:
 - **The chat page crashed in new browsers.** An effect returned a promise; found by screenshotting every page.
 
 ## How it was built, and how it was checked
-An AI coding agent (Claude Code) wrote the code, tests and documents under my instructions. Checks: 673 offline tests,
-gold and hard message sets, live tests against the deployed app, an adversarial audit, and a review by a separate agent
-session. Hindi and Hinglish are not reviewed by a native speaker. A booked rescue is not a confirmed delivery, and no
+An AI coding agent (Claude Code) wrote the code, tests and documents under my instructions. Checks: 674 offline tests,
+gold and hard message sets, live tests against the deployed app (one with two browser agents), and an adversarial audit
+that the coding agent ran on its own work. Hindi and Hinglish are not reviewed by a native speaker. A booked rescue is not a confirmed delivery, and no
 real WhatsApp messages are sent.
 
 ## Where AI is used, and where it is not

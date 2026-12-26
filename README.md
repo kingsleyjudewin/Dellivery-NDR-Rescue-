@@ -48,8 +48,8 @@ repository, so its tests are skipped there. `/healthz` shows the deployed commit
 - **In the product:** one model call per message returns labels only (intent, day, slot, language). It writes no
   replies and decides nothing.
 - **To build it:** an AI coding agent (Claude Code) wrote code, tests and documents and drove browser tests, under
-  my instructions; I decided scope, approved pushes and deployed. Reviews included an adversarial audit and one by
-  a separate agent session. A native speaker reviewed the Tamil.
+  my instructions; I decided scope, approved pushes and deployed. It was also asked to audit its own work
+  adversarially, and the findings were fixed. A native speaker reviewed the Tamil.
 
 ## Results
 Each line is a separate run; do not add them up.
@@ -75,7 +75,7 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Takeover, second operator refused, silence, hand back | PASS |
 | Inbox filters, analytics counts, phone width, sign out | PASS |
 | Worker contacting new failures after the fix (when two brands were set) | PASS: 50 new cases, those two brands only |
-| Two-browser run at 17:17 to 17:31, on the build of `c4bfd77`: booking, takeover, wrong pincode, discount then return, abuse, STOP, refresh and double click | Customer side: 14 steps passed, 1 failed (no desk contact details in the polite close). Screenshots `docs/evidence/e2e-*` |
+| Two-browser live test at 17:17 to 17:31, on the build of `c4bfd77`: booking, takeover, wrong pincode, discount then return, abuse, STOP, refresh and double click | Customer side: 14 steps passed, 1 failed (no desk contact details in the polite close). Screenshots `docs/evidence/e2e-*` |
 
 **26 December 2026, evening** (deployed `8715d0e`, spare sandbox keys, TMS read after each; at most 9 AI calls)
 | Test | Result |
@@ -89,8 +89,8 @@ On 26 December, on Gemini with a simulated TMS: **6 earlier failures retested: 5
 | Desk "Check TMS again" on a normal case | PASS: refused, nothing changed |
 | Brand filter; inbox and case page on a desktop | PASS; phone width was checked on a local build only |
 
-Offline, without any model: 673 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
-Changes made after `8715d0e` (reading new NDRs while idle, last-24-hours order, commit id) are tested offline only.
+Offline, without any model: 674 tests pass; gold set 237 of 274 and hard set 31 of 60, with no wrong write.
+Changes made after `8715d0e` (reading new NDRs while idle, last-24-hours order, the backlog limit, commit id) are tested offline only.
 
 The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen
 showing an unanswered write, and an expired desk session.
@@ -105,7 +105,8 @@ showing an unanswered write, and an expired desk session.
 - Free AI: 15 requests a minute, 500 a day, frequent timeouts; a word list then handles simple replies.
 - Free hosting sleeps. New NDRs are read while idle only if a pinger keeps the server awake; contact also needs a
   free place under 50 and a working TMS. Contact brings reminders, which wake the free database more often.
-- Silent cases go to the desk, so the queue grows by up to about 800 a day while the backlog lasts.
+- Failures over a day old use at most 10 of the 50 places (`BACKLOG_MAX_CASES`), so an old backlog clears slowly.
+  Silent cases still go to the desk: about 160 old ones a day, plus the new failures.
 - A city is proposed from the pincode only for 11 large cities; otherwise the customer is asked.
 - An unusual way of asking to stop can be missed. Reply STOP always works.
 - While the TMS is failing, a confirmation can take about 70 s. An unsent write goes to the desk after 30 minutes.

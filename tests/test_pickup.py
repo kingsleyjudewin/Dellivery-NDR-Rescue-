@@ -77,3 +77,22 @@ def test_the_last_24_hours_go_first_with_brands_and_second_attempts_inside_each(
         assert sorted(await cases(w))[-2:] == ["OLD-A", "OLD-B"]
 
     run(empty_database, scenario)
+
+
+def test_a_full_backlog_leaves_room_for_a_new_failure(empty_database):
+    async def scenario(w):
+        await w.rows("UPDATE tenants SET label='desk' RETURNING 1")
+        worker, clock = worker_for(w)  # 50 places, and at most 10 of them for failures over a day old
+        w.service.now = clock
+        old = (clock() - timedelta(days=3)).isoformat()
+        for n in range(30):
+            w.fake.add(f"OLD{n:02d}", attempted_at=old, customer=person(n))
+        clock.forward(minutes=11)
+        await unused(w, worker, clock, 1)
+        assert len(await cases(w)) == 10
+        w.fake.add("NEW1", attempted_at=clock().isoformat(), customer=person(99))
+        clock.forward(seconds=(worker.next_sweep - clock()).total_seconds())  # the next pickup
+        await worker.unattended()
+        assert "NEW1" in await cases(w) and len(await cases(w)) == 11
+
+    run(empty_database, scenario)

@@ -26,6 +26,7 @@ class Settings:
     worker_enabled: bool = False
     tms_api_key: str = ""  # the desk's own key, whose NDRs the worker sweeps
     pilot_brands: tuple[str, ...] = ()  # empty: every brand
+    backlog_max_cases: int = 10  # places that failures over a day old may use
     max_open_cases: int = 50
     quiet_hours: tuple[int, int] | None = None  # IST hours with no new messages, such as (21, 9). Off by default
     reminder_minutes: int = 45
@@ -64,7 +65,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     return Settings(
         worker_enabled=worker, tms_api_key=value("TMS_API_KEY"),
         pilot_brands=tuple(b.strip() for b in value("PILOT_BRANDS").split(",") if b.strip()),
-        max_open_cases=int(value("MAX_OPEN_CASES", "50")), quiet_hours=_hours(value("QUIET_HOURS")),
+        max_open_cases=int(value("MAX_OPEN_CASES", "50")), backlog_max_cases=int(value("BACKLOG_MAX_CASES", "10")),
+        quiet_hours=_hours(value("QUIET_HOURS")),
         reminder_minutes=int(value("REMINDER_MINUTES", "45")), handoff_minutes=int(value("HANDOFF_MINUTES", "90")),
         desk_password=value("DESK_PASSWORD"), cookie_secret=value("COOKIE_SECRET"), hook_secret=value("HOOK_SECRET"),
         database_url=value("DATABASE_URL"), llm_api_key=value("LLM_API_KEY"),

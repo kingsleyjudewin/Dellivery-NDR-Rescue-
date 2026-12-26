@@ -85,6 +85,7 @@ database, so the free database allowance is not guaranteed to last.
 | Setting | Default | Meaning |
 |---|---|---|
 | `PILOT_BRANDS` | empty (all) | Comma-separated brands the worker contacts |
+| `BACKLOG_MAX_CASES` | 10 | Places of `MAX_OPEN_CASES` that failures over 24 hours old may use |
 | `MAX_OPEN_CASES` | 50 | Most open cases the agent holds at once. Cases handed to the desk do not count, so silent customers never stop new contact |
 | `QUIET_HOURS` | off | For example `21-9` (IST): no first messages or reminders. **A question for the client**: the brief sets no hours, and its 30-minute target conflicts with any |
 
