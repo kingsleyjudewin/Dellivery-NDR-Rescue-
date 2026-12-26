@@ -1,0 +1,20 @@
+# Per-brand settings for the agent (G2). A brand that is not listed, or a key left out, gets the defaults.
+#   tone:      standard | apologetic. It only picks between approved wordings of the first message.
+#   actions:   what the agent may change for a customer: reattempt, address, prepaid, rto.
+#              Anything else goes to the desk. STOP is always obeyed. The desk itself is not limited.
+#   languages: en, hi, hinglish, ta. The first is used when a customer's language is not offered.
+defaults: &all
+  tone: standard
+  actions: [reattempt, address, prepaid, rto]
+  languages: [en, hi, hinglish, ta]
+brands:
+  Bewakoof: *all
+  Bombay Shaving Co: *all
+  Lenskart Lite: *all
+  Mamaearth: *all
+  Plum: *all
+  Snitch: *all
+  Sugar Cosmetics: *all
+  The Souled Store: *all
+  Wakefit: *all
+  boAt: *all

@@ -3,6 +3,7 @@
 !pyproject.toml
 !uv.lock
 !app
+!config
 !docs/architecture/schema.sql
 !docs/architecture/replies.yaml
 !docs/architecture/vocabulary.yaml

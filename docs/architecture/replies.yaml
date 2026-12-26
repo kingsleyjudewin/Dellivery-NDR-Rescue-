@@ -5,6 +5,11 @@ opening:
   hi: "नमस्ते, मैं Dellivery का ऑटोमेटेड असिस्टेंट हूँ। आपका {brand} ऑर्डर डिलीवर नहीं हो पाया।"
   hinglish: "Namaste, main Dellivery ka automated assistant hoon. Aapka {brand} order deliver nahi ho paya."
   ta: "வணக்கம், நான் Dellivery-யின் தானியங்கி உதவியாளர். உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை."
+opening_apologetic:
+  en: "Hello, this is Dellivery's automated assistant. Sorry, we could not deliver your {brand} order."
+  hi: "नमस्ते, मैं Dellivery का ऑटोमेटेड असिस्टेंट हूँ। खेद है, आपका {brand} ऑर्डर डिलीवर नहीं हो पाया।"
+  hinglish: "Namaste, main Dellivery ka automated assistant hoon. Maaf kijiye, aapka {brand} order deliver nahi ho paaya."
+  ta: "வணக்கம், நான் Dellivery-யின் தானியங்கி உதவியாளர். மன்னிக்கவும், உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை."
 ask_day_slot:
   en: "Which day suits you, and morning, afternoon or evening?"
   hi: "किस दिन भेजें, और सुबह, दोपहर या शाम?"

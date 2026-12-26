@@ -11,7 +11,7 @@ from datetime import date, datetime
 from psycopg import errors
 
 from app import logs
-from app.agent import backup, cities, optout, privacy, replies
+from app.agent import backup, brands, cities, optout, privacy, replies
 from app.agent.understand import UNCLEAR
 from app.agent.rules import Decision, DecisionContext, Draft, FIRST_QUESTION, KNOWN_REASONS, Reply, Understanding, decide, patch_address, carry_on
 from app.cases import store
@@ -71,9 +71,11 @@ class Service:
         language = customer.get("preferred_language")
         if language not in replies.LANGUAGES:
             language = CITY_LANGUAGE.get(str((ndr.get("address") or {}).get("city", "")).lower(), "en")
+        brand = brands.of(ndr.get("brand"))
+        language = brand.language(language)
         known = ndr["reason_code"] in KNOWN_REASONS
         question = FIRST_QUESTION.get(ndr["reason_code"], "ask_day_slot")
-        opening = [("opening", replies.render("opening", language, {"brand": ndr.get("brand", "")})),
+        opening = [(brand.opening, replies.render(brand.opening, language, {"brand": ndr.get("brand", "")})),
                    (question, replies.render(question, language))]
         handoff = None if known else "unknown_reason"
         if returned(await tms.get_shipment(ndr["awb"], deadline)) or await store.return_held(self.pool, tenant_id, ndr["awb"]):
@@ -147,9 +149,10 @@ class Service:
             if understanding.intent == "opt_out" and optout.classify(text) == "never":
                 understanding = backup.recognise(prepared.masked, case["stage"] == "awaiting_confirmation")
         await store.save_understanding(self.pool, case["id"], message_id, understanding.model_dump() | {"path": path})
-        if understanding.language != "unknown" and understanding.language != case["language"]:
-            await store.set_language(self.pool, case["id"], understanding.language)
-            case["language"] = understanding.language
+        spoken = brands.of(case["brand"]).language(understanding.language, otherwise=case["language"])
+        if understanding.language != "unknown" and spoken != case["language"]:
+            await store.set_language(self.pool, case["id"], spoken)
+            case["language"] = spoken
         if understanding.intent == "opt_out":
             return await self.opt_out(case, message_id, deadline)
         if keeping and understanding.intent == "no":
@@ -204,7 +207,7 @@ class Service:
             check = "unchecked"
         closed = case["stage"] == "closed"
         return DecisionContext(
-            now=self.now(), stage=case["stage"], reason_code=case["reason_code"], owner=case["owner"],
+            allowed_actions=brands.of(case["brand"]).actions, now=self.now(), stage=case["stage"], reason_code=case["reason_code"], owner=case["owner"],
             outcome=case["outcome"], draft=draft,
             pending=CONFIRMING.get(draft.action) if case["stage"] == "awaiting_confirmation" else None,
             address_check=check, unclear_count=case["unclear_count"],

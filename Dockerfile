@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir uv==0.12.6
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY app app
+COPY config config
 # The app reads its schema, approved wording and word lists from here.
 COPY docs/architecture/schema.sql docs/architecture/replies.yaml docs/architecture/vocabulary.yaml docs/architecture/
 COPY --from=console /web/dist web/dist

@@ -69,6 +69,7 @@ class DecisionContext:
     unclear_count: int = 0
     pincode_refusals: int = 0
     bad_pincode: bool = False  # this message gave a pincode that is not 6 digits
+    allowed_actions: tuple[str, ...] = ("reattempt", "address", "prepaid", "rto")  # per brand (G2)
     outside_window_requests: int = 0
     outcome_repeated: bool = False  # the outcome was already repeated after closing
     confirmed: dict = field(default_factory=dict)  # action -> the body the TMS accepted
@@ -121,6 +122,14 @@ def patch_address(context: DecisionContext, parts: AddressParts) -> DecisionCont
 
 
 def decide(understanding: Understanding, context: DecisionContext) -> Decision:
+    decision = _decide(understanding, context)
+    wanted = decision.draft.action
+    if decision.owner == "agent" and wanted and wanted not in context.allowed_actions:  # the brand does not offer it
+        return _to_desk(context, "brand_not_allowed", draft=Draft())
+    return decision
+
+
+def _decide(understanding: Understanding, context: DecisionContext) -> Decision:
     if context.stage == "closed":
         return _closed(understanding, context)
     intent = understanding.intent

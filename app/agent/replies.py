@@ -17,7 +17,7 @@ _REQUIRED = {
         "why_COD_NOT_READY weekday_mon weekday_tue weekday_wed weekday_thu weekday_fri weekday_sat weekday_sun "
         "month_1 month_2 month_3 month_4 month_5 month_6 month_7 month_8 month_9 month_10 month_11 month_12 "
         "slot_morning slot_afternoon slot_evening",
-    ("brand",): "opening off_topic reminder",
+    ("brand",): "opening opening_apologetic off_topic reminder",
     ("date", "slot"): "confirm_slot offer_sunday offer_window offer_slot_passed done_reattempt",
     ("line1", "landmark", "city", "pincode"): "confirm_address your_address",
     ("pincode",): "pincode_not_served",
