@@ -1,4 +1,4 @@
-"""All HTTP to the TMS. Response shapes are in docs/architecture/TMS_FINDINGS.md.
+"""All HTTP to the TMS. Response shapes are in results/TMS_FINDINGS.md.
 
 Reads retry here. Writes are sent once per call: the retry rules for them are in writer.py.
 """

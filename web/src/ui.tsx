@@ -1,4 +1,4 @@
-/** The design system's components. Pages are built from these (docs/design-system.md). */
+/** The design system's components. Pages are built from these. */
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, CircleAlert, LayoutGrid, LogOut, Menu, Package, Search, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";

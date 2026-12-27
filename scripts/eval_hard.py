@@ -3,8 +3,8 @@
 Expected dates come from the date table in 06 for Monday 28 December 2026. Sunday is the date the agent
 must offer instead: it is beyond the 3 days, with nothing after it, so the last valid date, Thursday.
 
-    uv run python scripts/eval_hard.py --first   # docs/EVAL_HARD_FIRST.md; refuses to overwrite it
-    uv run python scripts/eval_hard.py           # docs/EVAL_HARD.md
+    uv run python scripts/eval_hard.py --first   # results/EVAL_HARD_FIRST.md; refuses to overwrite it
+    uv run python scripts/eval_hard.py           # results/EVAL_HARD.md
 """
 import argparse
 import asyncio
@@ -172,9 +172,9 @@ def main():
     parser.add_argument("--first", action="store_true", help="the first, unseen run")
     parser.add_argument("--groq", action="store_true", help="the backup model, scored on its own")
     args = parser.parse_args()
-    out = ROOT / ("docs/EVAL_HARD_FIRST.md" if args.first else "docs/EVAL_HARD.md")
+    out = ROOT / ("results/EVAL_HARD_FIRST.md" if args.first else "results/EVAL_HARD.md")
     if args.groq:
-        out = ROOT / "docs/EVAL_HARD_GROQ.md"
+        out = ROOT / "results/EVAL_HARD_GROQ.md"
     if args.first and out.exists():
         raise SystemExit("The first score already exists. It is not run again.")
     rows = [json.loads(line) for line in HARD.read_text().splitlines() if line.strip()]

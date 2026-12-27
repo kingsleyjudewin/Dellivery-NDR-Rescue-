@@ -1,4 +1,4 @@
-"""Keeps names and places off the model. A best effort over patterns, NOT a guarantee (05).
+"""Keeps names and places off the model. A best effort over patterns, NOT a guarantee (ARCHITECTURE.md).
 
 `mask` hides names, numbers and the words we already hold for this customer.
 `names_a_place` says a message holds what looks like part of an address: it then stays on this server.

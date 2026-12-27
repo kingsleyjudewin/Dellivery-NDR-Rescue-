@@ -4,7 +4,7 @@ Usage: uv run python scripts/eval_live.py                      # starts the app 
        uv run python scripts/eval_live.py --url https://...    # against a deployed app
 With --url nothing of the server's is read: the wording and language of each reply are recognised from its text,
 and the desk's sandbox key is left alone (a STOP there would block the shared test phone for the desk).
-Writes docs/EVAL_LIVE.md (no transcripts) and the transcripts to the git-ignored tests/data/private/.
+Writes results/EVAL_LIVE.md (no transcripts) and the transcripts to the git-ignored tests/data/private/.
 """
 import argparse
 import json
@@ -32,7 +32,7 @@ from live_scenarios import CNR, NOTHING, SCENARIOS, STOPS
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
 SECONDS_BETWEEN_TURNS = 5  # the free LLM tier allows 15 requests a minute
-REPORT = ROOT / "docs/EVAL_LIVE.md"
+REPORT = ROOT / "results/EVAL_LIVE.md"
 TRANSCRIPTS = ROOT / "tests/data/private/eval_live_transcripts.json"
 LOG = ROOT / "tests/data/private/eval_live_server.log"
 EVENTS = {"reattempt": ["REATTEMPT_SCHEDULED"], "changed": ["REATTEMPT_SCHEDULED"] * 2, "address": ["ADDRESS_UPDATED"],

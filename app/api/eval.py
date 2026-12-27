@@ -1,4 +1,4 @@
-"""The two evaluation endpoints (04). Only HTTP and validation here; the work is in cases/service.py.
+"""The two evaluation endpoints. Only HTTP and validation here; the work is in cases/service.py.
 
 The body is read by hand so that no error ever repeats what was sent, which may be a TMS key.
 """

@@ -1,4 +1,4 @@
-"""Settings from the environment. Only what the current code uses is read (09)."""
+"""Settings from the environment. Only what the current code uses is read."""
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass

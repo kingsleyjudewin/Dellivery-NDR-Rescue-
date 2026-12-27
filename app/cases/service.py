@@ -1,4 +1,4 @@
-"""The order of steps for a conversation (02). No business rules and no SQL here.
+"""The order of steps for a conversation (ARCHITECTURE.md). No business rules and no SQL here.
 
 The evaluation endpoints, the chat page and the tests all come through start_case and handle_message.
 """

@@ -1,4 +1,4 @@
-"""The write protocol (07): save, mark unknown, send the same bytes with the same key, read back.
+"""The write protocol (ARCHITECTURE.md): save, mark unknown, send the same bytes with the same key, read back.
 
 With a worker running, the reply goes out as soon as the TMS accepts, and the worker reads back.
 

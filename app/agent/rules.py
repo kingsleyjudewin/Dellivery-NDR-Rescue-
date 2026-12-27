@@ -1,6 +1,6 @@
 """Every business decision. Pure: no database, network or clock.
 
-The decision table, draft patching and closed cases are in docs/architecture/06_RECOVERY_RULES.md.
+The stages a case moves through are in ARCHITECTURE.md.
 decide() never does anything itself. It returns replies, the new state and at most one action,
 and the caller carries them out.
 """

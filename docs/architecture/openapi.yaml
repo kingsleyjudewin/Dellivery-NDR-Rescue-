@@ -1,4 +1,4 @@
-# API schemas. Behaviour is in 04_API_CONTRACTS.md
+# API schemas, read by the desk tests and the documents check.
 openapi: 3.0.3
 info:
   title: Dellivery Rescue API

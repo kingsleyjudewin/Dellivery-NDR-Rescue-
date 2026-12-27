@@ -1,4 +1,4 @@
-"""The console's API (04). Access, validation and shaping only: the work is in cases/desk.py."""
+"""The console's API. Access, validation and shaping only: the work is in cases/desk.py."""
 import base64
 import hmac
 import json

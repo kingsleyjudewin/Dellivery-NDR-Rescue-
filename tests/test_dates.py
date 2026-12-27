@@ -24,7 +24,7 @@ def test_fixture(case):
         assert got == Resolution(date.fromisoformat(want["date"]), want["slot"], want["reason"])
 
 
-# The table in 06: for each weekday, the date given for tomorrow, the day after, and in 3 days.
+# For each weekday, the date given for tomorrow, the day after, and in 3 days.
 # "*" marks an offer. 28 December 2026 is a Monday.
 TABLE = {
     "Mon": ("Tue", "Wed", "Thu"),

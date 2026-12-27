@@ -1,4 +1,4 @@
-"""Which city a new address is in. The TMS's pincode lookup names none today (docs: TMS findings).
+"""Which city a new address is in. The TMS's pincode lookup names none today (results/TMS_FINDINGS.md).
 
 Whatever this returns is read back to the customer before anything is written.
 """

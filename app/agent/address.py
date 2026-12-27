@@ -152,7 +152,7 @@ def parse_address(text: str) -> AddressParts:
 
 
 def has_address_signal(text: str) -> bool:
-    """A hint that the message holds an address. Not a guarantee: see "Limits of redaction" in 05."""
+    """A hint that the message holds an address. Not a guarantee: see "Known limits" in ARCHITECTURE.md."""
     text = PHONE.sub(" ", normalise(text))
     return bool(has_phrase(text, phrases("address_words")) or HOUSE_SHAPE.search(text) or PINCODE.search(text))
 

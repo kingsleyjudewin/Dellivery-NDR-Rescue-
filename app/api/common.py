@@ -45,7 +45,7 @@ class FailedLogins:
     """After many failed logins, from anywhere, attempts are taken one at a time.
 
     It reads nothing the caller sends. Nobody stays locked out: a turn comes within seconds, and
-    the slowness ends when the failures grow old. In memory, so one process is assumed (07).
+    the slowness ends when the failures grow old. In memory, so one process is assumed (ARCHITECTURE.md).
     """
     free, window, spacing, longest_wait = 20, 600.0, 3.0, 15.0
 

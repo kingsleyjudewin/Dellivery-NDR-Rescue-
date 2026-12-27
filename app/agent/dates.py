@@ -1,6 +1,6 @@
 """Delivery dates and slots, in India time. "now" is always passed in; nothing here reads a clock.
 
-Rules: docs/architecture/06_RECOVERY_RULES.md, "Dates".
+Rules: ARCHITECTURE.md, "One customer message".
 """
 from calendar import monthrange
 from dataclasses import dataclass
@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
-SLOT_STARTS = {"morning": 9, "afternoon": 12, "evening": 16}  # assumption A5
+SLOT_STARTS = {"morning": 9, "afternoon": 12, "evening": 16}  # assumed slot hours
 DAYS_AHEAD = 3
 SUNDAY = 6
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")

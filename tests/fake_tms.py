@@ -1,4 +1,4 @@
-"""A stand-in TMS for tests only, using the shapes recorded in TMS_FINDINGS.md."""
+"""A stand-in TMS for tests only, using the shapes recorded in results/TMS_FINDINGS.md."""
 import copy
 import json
 from collections import deque

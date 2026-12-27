@@ -2,7 +2,7 @@
 
 Only the TMS is faked, so a wrong write is counted from what would have been sent.
 Usage: uv run --env-file .env python scripts/eval_ai.py [--limit N]
-Needs the local database and the private gold file. Writes totals to docs/EVAL_AI.md, and the
+Needs the local database and the private gold file. Writes totals to results/EVAL_AI.md, and the
 failing conversations (which quote gold text) to the git-ignored tests/data/private/.
 """
 import argparse
@@ -38,7 +38,7 @@ from tms_lib import env_value
 
 GOLD = ROOT / "tests/data/private/sample_conversations.jsonl"
 FAILURES = ROOT / "tests/data/private/eval_ai_failures.txt"
-REPORT = ROOT / "docs/EVAL_AI.md"
+REPORT = ROOT / "results/EVAL_AI.md"
 NOW = datetime(2026, 12, 28, 8, 0, tzinfo=IST)  # a Monday, so every gold day offset is deliverable
 DAY_OFFSETS = {"reattempt"}
 WRITE_NAMES = {"reattempt": "reattempt", "address": "address_update", "rto": "rto", "prepaid": "prepaid"}
@@ -253,7 +253,7 @@ def report(rows, with_messages, used, results, calls, understand, backup_only):
     ]
     out, failed_file = REPORT, FAILURES
     if backup_only:  # no model was called, so only the table applies
-        out, failed_file = ROOT / "docs/EVAL_BACKUP.md", FAILURES.with_name("eval_backup_failures.txt")
+        out, failed_file = ROOT / "results/EVAL_BACKUP.md", FAILURES.with_name("eval_backup_failures.txt")
         lines = ["# Backup evaluation (no LLM)", "",
                  f"`scripts/eval_ai.py --backup-only`, {datetime.now(IST):%d %B %Y %H:%M} IST. Every model call fails, so this"
                  " measures the privacy gate, the word-matching backup and the rules.",

@@ -279,7 +279,7 @@ async def begin_write(pool, case, *, action: str, body: dict, draft: dict):
 
 
 async def opt_out(pool, case, message_id: int, confirmation: str):
-    """STOP, in one local transaction (06). Returns the outbox write id, or None if already opted out."""
+    """STOP, in one local transaction. Returns the outbox write id, or None if already opted out."""
     async with pool.connection() as conn, conn.transaction():
         key, column, value = await suppression(conn, case["tenant_id"], case["awb"], case["phone_hash"])
         first = await _one(conn, "INSERT INTO opt_outs(tenant_id, phone_hash) VALUES (%s,%s) ON CONFLICT DO NOTHING"

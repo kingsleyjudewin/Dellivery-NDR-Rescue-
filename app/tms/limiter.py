@@ -1,4 +1,4 @@
-"""Keeps each TMS key under its rate limit. In memory, so one process is assumed (07).
+"""Keeps each TMS key under its rate limit. In memory, so one process is assumed (ARCHITECTURE.md).
 
 Calls that can wait (read-backs and background work) stop early, so that the last places in a busy
 minute go to the calls a customer's write needs.

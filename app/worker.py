@@ -1,4 +1,4 @@
-"""Work that happens outside a request: unsettled writes, reminders, new NDRs and purging (02, ADR-006).
+"""Work that happens outside a request: unsettled writes, reminders, new NDRs and purging (ARCHITECTURE.md).
 
 One instance runs at a time, held by an advisory lock. It works every few seconds while someone is using the
 app. When idle it holds no connection: it reads the TMS for new NDRs every SWEEP_PAUSE, and touches the database

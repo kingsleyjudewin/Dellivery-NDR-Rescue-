@@ -23,7 +23,7 @@ TOO_MANY = "Too many messages. Please wait a few minutes, then send again. STOP 
 
 
 def message_limiter() -> Limiter:
-    """Customer messages per order, from the chat page only. In memory, so one process is assumed (07)."""
+    """Customer messages per order, from the chat page only. In memory, so one process is assumed (ARCHITECTURE.md)."""
     return Limiter(limit=MESSAGES, window=WINDOW_SECONDS)
 
 

@@ -1,4 +1,4 @@
-"""The only code that calls an LLM. One structured call per customer message (05).
+"""The only code that calls an LLM. One structured call per customer message (ARCHITECTURE.md).
 
 It receives text that the privacy gate has already masked, and returns labels only: it cannot
 write a reply, make an offer or change anything. Any failure becomes `unclear`.

@@ -166,6 +166,17 @@ erDiagram
 - After 30 days the worker deletes personal details, message text, address bodies and AI call rows.
   An evaluator's key is removed 7 days after its last use. Events and opt-outs are kept.
 
+### Case stages
+| Stage | Meaning | What can come next |
+|---|---|---|
+| `new` | Created; no question sent yet | `awaiting_customer`, `awaiting_confirmation`, `closed` |
+| `awaiting_customer` | A question is waiting for an answer | `awaiting_customer`, `awaiting_confirmation`, `closed` |
+| `awaiting_confirmation` | A change is repeated back and waits for a yes | `executing`, `awaiting_customer`, `awaiting_confirmation`, `closed` |
+| `executing` | A confirmed change is going to the TMS | `awaiting_customer`, `closed` |
+| `closed` | Finished, with an outcome | nothing |
+
+Write statuses: `pending`, `unknown`, `acknowledged`, `verified`, `rejected`, `manual_review`.
+
 ## Trade-offs
 | Choice | Why | What it costs us |
 |---|---|---|

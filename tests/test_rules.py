@@ -1,4 +1,4 @@
-"""One test per row of the decision table in 06, then the cases that cross rows."""
+"""One test per rule in app/agent/rules.py, then the cases that cross rows."""
 import ast
 import builtins
 import itertools
@@ -17,7 +17,7 @@ from app.agent.rules import Action, DecisionContext, Draft, Understanding, decid
 MONDAY = datetime(2026, 12, 28, 8, tzinfo=IST)
 TOMORROW = date(2026, 12, 29)
 ADDRESS = dict(line1="Flat 1, MG Road", landmark="the park", pincode="560001")
-ALLOWED = {  # the stage table in 06
+ALLOWED = {  # the "Case stages" table in ARCHITECTURE.md
     "new": {"awaiting_customer", "awaiting_confirmation", "closed"},
     "awaiting_customer": {"awaiting_customer", "awaiting_confirmation", "closed"},
     "awaiting_confirmation": {"executing", "awaiting_customer", "awaiting_confirmation", "closed"},

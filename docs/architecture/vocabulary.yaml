@@ -13,7 +13,7 @@
   hinglish: ["haan", "han", "ha", "haan sahi hai", "sahi hai", "haan ji", "ji haan", "theek hai", "thik hai"]
   ta: ["ஆம்", "ஆமாம்", "ஆமா", "ஆம் சரி", "சரி", "aama", "aamaam", "aama seri", "seri"]
 
-# Common words that show which language a locally handled message is in (05, "Language").
+# Common words that show which language a locally handled message is in (ARCHITECTURE.md).
 language_words:
   en: ["the", "is", "it", "my", "yes", "correct", "wrong", "missing", "full", "please", "sorry"]
   hi: ["है", "था", "नहीं", "पास", "मेरा"]
@@ -176,7 +176,7 @@ slots:
     hinglish: ["kabhi bhi", "koi bhi time"]
     ta: ["எப்போது வேண்டுமானாலும்", "eppo venaalum"]
 
-# A hint that a message holds an address. It is a routing aid, NOT a privacy guarantee (see 05).
+# A hint that a message holds an address. It is a routing aid, NOT a privacy guarantee (see ARCHITECTURE.md).
 address_words:
   en: ["address", "flat", "house no", "house number", "plot", "door no", "road", "street", "lane", "cross", "nagar", "colony",
        "sector", "block", "phase", "layout", "extension", "apartment", "apartments", "society", "tower", "floor", "near",

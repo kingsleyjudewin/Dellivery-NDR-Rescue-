@@ -1,4 +1,4 @@
-"""Metrics as defined in 08. Desk traffic only. Counts NDRs, not cases: a chain counts once."""
+"""The desk's metrics. Desk traffic only. Counts NDRs, not cases: a chain counts once."""
 import statistics
 from datetime import date
 
@@ -6,8 +6,8 @@ from psycopg.rows import dict_row
 
 
 RATE_FROM = 30  # below this many contacted, only counts are shown
-# Prices from 09, read on 25 Dec 2026. The exchange rate is an assumption and is shown with the number.
-INR_PER_USD = 90.0  # the assumption 09 states
+# Prices read on 25 Dec 2026. The exchange rate is an assumption and is shown with the number.
+INR_PER_USD = 90.0  # assumed
 USD_PER_MILLION_IN, USD_PER_MILLION_OUT = 0.25, 1.50
 WHATSAPP_INR_PER_MESSAGE = 0.115  # before GST, from Meta's India rate card. An estimate: nothing is sent yet
 RESCUE_ACTIONS = ("reattempt", "address", "prepaid")
@@ -77,7 +77,7 @@ async def summary(pool, tenant: str, since: date | None = None, until: date | No
     return {
         "ndrs": len(rows), "contacted": contacted, "replied": sum(r["replied"] for r in rows),
         "rescues_booked": rescued, "rescue_rate": _rate(rescued, contacted),
-        "delivered": None,  # the TMS has not been seen to report a delivery (U6)
+        "delivered": None,  # the TMS has not been seen to report a delivery (results/TMS_FINDINGS.md)
         "returns": sum(r["outcome"] == "rto" for r in rows),
         "opted_out": sum(r["outcome"] == "opted_out" for r in rows),
         "needs_you": sum(r["needs_you"] or False for r in rows),

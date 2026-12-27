@@ -1,4 +1,4 @@
-"""Word matching used only when the LLM fails (05, "When the model fails").
+"""Word matching used only when the LLM fails (ARCHITECTURE.md, "One customer message").
 
 It recognises a message with exactly one clear meaning and gives up on everything else. Its result
 goes through the same rules as the model's, so nothing is written without the customer's yes.

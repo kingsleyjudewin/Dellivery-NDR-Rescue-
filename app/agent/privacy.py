@@ -1,6 +1,6 @@
 """Decides what is handled on this server and what may be sent to the LLM.
 
-Steps: docs/architecture/05_AGENT.md, "Privacy gate". This lowers the risk of personal data
+See ARCHITECTURE.md, "One customer message". This lowers the risk of personal data
 reaching the LLM. It does not remove it: see "Limits of redaction" there.
 """
 import re

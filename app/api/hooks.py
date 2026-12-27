@@ -1,4 +1,4 @@
-"""The TMS webhook. It has no signature, so it is only a hint (07): take the AWB, ask the TMS."""
+"""The TMS webhook. It has no signature, so it is only a hint (ARCHITECTURE.md): take the AWB, ask the TMS."""
 import hmac
 import time
 
