@@ -147,6 +147,12 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Message'
+                  ringing:
+                    type: boolean
+                    description: Voice only. A call is waiting to be answered.
+                  can_call:
+                    type: boolean
+                    description: Voice only. The customer may start a call.
         '404':
           description: Invalid link
           content:
@@ -799,8 +805,312 @@ paths:
           type: string
       security:
       - deskCookie: []
+  /api/chat/{token}/call/start:
+    post:
+      operationId: voiceStart
+      tags:
+      - voice
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: &id001
+                type: object
+                required:
+                - call
+                - seconds
+                - config
+                properties:
+                  call:
+                    type: string
+                  seconds:
+                    type: integer
+                  config:
+                    type: object
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - &id002
+        name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      security: []
+  /api/chat/{token}/call/answer:
+    post:
+      operationId: voiceAnswer
+      tags:
+      - voice
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id001
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - *id002
+      security: []
+  /api/chat/{token}/call/decline:
+    post:
+      operationId: voiceDecline
+      tags:
+      - voice
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: &id003
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - *id002
+      security: []
+  /api/chat/{token}/call/{call}/sarvam/{path}:
+    get:
+      operationId: voiceSignedUrl
+      tags:
+      - voice
+      description: The server adds the Sarvam key. path holds slashes.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                - reference_id
+                properties:
+                  url:
+                    type: string
+                  reference_id:
+                    type: string
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The voice service could not start
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - *id002
+      - &id004
+        name: call
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+      security: []
+  /api/chat/{token}/call/{call}/heard:
+    post:
+      operationId: voiceHeard
+      tags:
+      - voice
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id003
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      parameters:
+      - *id002
+      - *id004
+      security: []
+  /api/voice/turn:
+    post:
+      operationId: voiceTurn
+      tags:
+      - voice
+      description: Called by Sarvam's tool.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - say
+                - end
+                properties:
+                  say:
+                    type: string
+                  end:
+                    type: boolean
+        '401':
+          description: Not signed in, or a wrong token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - call
+              properties:
+                call:
+                  type: string
+                  minLength: 1
+                  maxLength: 600
+                said:
+                  type: string
+                  maxLength: 2000
+      security:
+      - voiceToken: []
+  /api/desk/cases/{id}/voice:
+    post:
+      operationId: deskRing
+      tags:
+      - voice
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id003
+        '401':
+          description: Not signed in, or a wrong token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Invalid link or call, or voice is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not allowed now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - deskCookie: []
 components:
   securitySchemes:
+    voiceToken:
+      type: http
+      scheme: bearer
     deskCookie:
       type: apiKey
       in: cookie

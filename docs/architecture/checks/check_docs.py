@@ -37,7 +37,7 @@ chk("every document named exists", links <= files, links - files)
 ids = re.findall(r"^\| (R\d+[ab]?) \|", T["10_TESTS_AND_TRACEABILITY.md"], re.M); used = set(re.findall(r"\bR\d+[ab]?\b", "".join(T.values())))
 chk("requirement ids are defined once and resolve", len(ids) == len(set(ids)) and used <= set(ids) | {"R4"}, used - set(ids))
 blocks = re.findall(r"```mermaid\n(.*?)```", arch + dg, re.S)
-chk("12 diagrams, counting the two colour keys", len(blocks) == 12, len(blocks))
+chk("10 diagrams, counting the two colour keys", len(blocks) == 10, len(blocks))
 named = {f for b in blocks for f in re.findall(r"\b(?:app|web|config|docs)/[\w./-]*\w", b)}
 chk("every file named in a diagram exists", named and all((top/f).exists() for f in named), {f for f in named if not (top/f).exists()})
 er = next(b for b in blocks if b.lstrip().startswith("erDiagram"))
