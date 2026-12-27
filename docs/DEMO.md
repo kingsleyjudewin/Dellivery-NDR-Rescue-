@@ -19,3 +19,15 @@ Waiting cases get used up. Seed again, or create a new sandbox NDR and use the e
     curl -s $URL/api/eval/conversations -d '{"awb":"<AWB>","tms_api_key":"<a sandbox key>"}'
     curl -s $URL/api/eval/conversations/<id>/messages -d '{"text":"tomorrow evening"}'
     curl -s $URL/api/eval/conversations/<id>/messages -d '{"text":"yes"}'
+
+## Try the evaluation endpoints
+The two evaluation endpoints are open. Use a sandbox key of your own, so nothing is shared:
+
+    TMS=https://d2fx6o52qv8n2b.cloudfront.net
+    APP=https://dellivery-rescue.onrender.com
+    curl -X POST $TMS/v1/sandbox/tenants -H 'content-type: application/json' -d '{"name":"try"}'   # gives api_key
+    curl "$TMS/v1/ndr?status=open" -H "authorization: Bearer $KEY"                                # pick an awb
+    curl -X POST $APP/api/eval/conversations -H 'content-type: application/json' \
+         -d "{\"awb\":\"$AWB\",\"tms_api_key\":\"$KEY\"}"                                       # gives conversation_id
+    curl -X POST $APP/api/eval/conversations/$ID/messages -H 'content-type: application/json' \
+         -d '{"text":"kal shaam ko aa jao"}'

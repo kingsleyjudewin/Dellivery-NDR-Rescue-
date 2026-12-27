@@ -27,11 +27,12 @@ a parcel reached anyone, and I cannot yet measure your RTO or re-attempt targets
 | Silent customers go to the desk | 2,000 failures and few replies | Followed; the queue grows fast and needs staff or a rule |
 | Fewer returns, more delivered re-attempts | No delivery report exists | Count "rescues booked", and call them that |
 
-## Cost per rescued shipment: estimate ₹0.92
-Assumptions: 30 test conversations on my machine, 15 rescues booked (a 50% rate that real customers will not match);
+## Cost per rescued shipment: ₹15.5 live, ₹0.92 estimate
+About ₹0.46 per contacted customer. Live cost per rescue, read from the console on 27 December: ₹15.5 (10 booked, 328
+contacted, 17 replied; priced from message and token counts, nothing billed). It is high because sandbox customers
+rarely reply, and it is over your ₹10 line. ₹0.92 is an estimate that assumes half are rescued: 30 test conversations on my machine, 15 rescues booked (a 50% rate that real customers will not match);
 116 messages at ₹0.115 each before GST (Meta's India rate card); AI tokens at paid prices; ₹90 a dollar. Excludes
-GST, hosting (free now, about $13 a month paid) and desk time. Nothing was billed. At a 5% rescue rate the same
-messages would cost about ten times more per rescue, near your ₹10 line.
+GST, hosting (free now, about $13 a month paid) and desk time. Nothing was billed.
 
 ## Decisions for you
 1. Channel: WhatsApp (business number and approved templates) or SMS.

@@ -42,11 +42,14 @@ What broke, why, and how it was fixed. Commit ids refer to this repository.
 | Review, 27 Dec | The public login's chat page had no limit on AI use per order | Only requests per address were limited | 20 messages per order in 10 minutes; STOP and evaluation not limited | ffd6dfd |
 | Review, 27 Dec | A chat link test failed on GitHub about 1 run in 256 | The altered link could equal the real one | The altered link always differs | 94586b6 |
 | 26 Dec | The Docker image left out the new brand file | `.dockerignore` allows named paths only | Added; found by building the image before the push | 5470bc7 |
+| Voice setup, 27 Dec | The first voice call did not work: it hung up | The reply field in the Sarvam tool was set up as plain text, so the agent got no reply to say | Set up as response fields and checked with Sarvam's test send | Sarvam setting, no commit |
 
 Four fixtures changed their expected intent in step 0 (`*-mode-no-cue`): "garden" and "bagh" are now
 address words, so those messages are read as a house line instead of `unclear`. Both stay local.
 
 ## Observed, not fixed
 
+- 27 Dec 2026, voice test: "Right" was not understood as yes. The agent asked again and the case went to the desk;
+  nothing was booked. "Right" is not in the yes list.
 - 25 Dec 2026, model latency: with `gemini-3.1-flash-lite`, about 1 to 3 s typical, but 5 of 9 calls passed the 6 s limit in one run, and single calls took up to 19 s or answered 503. The cause is at the provider; the fallback is one retry, then a question to the customer.
 

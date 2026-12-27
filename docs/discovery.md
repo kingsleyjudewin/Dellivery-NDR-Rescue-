@@ -25,7 +25,7 @@ Targets are the client's, to be met in 4 weeks on pilot brands.
 | Re-attempt success | Not given | Above 70% | Delivered ÷ re-attempts booked, from TMS delivery status | **No.** It never reports "delivered" |
 | Median time to resolve | Not given | Under 2 hours | First message to outcome written in the TMS; the console shows the median | **Partly.** Timing is real, customers are testers |
 | Reach after a failed attempt | About 35% reached, late | Every customer within 30 minutes | Failed-attempt time to first message | **Partly.** One live trial took 7 minutes |
-| Cost per rescued shipment | Not given | ₹10 or less | Messages plus AI tokens ÷ rescues booked | **Estimate only** (₹0.92 on test conversations) |
+| Cost per rescued shipment | Not given | ₹10 or less | Messages plus AI tokens ÷ rescues booked | About ₹0.46 per contacted customer. Live ₹15.5 (27 Dec; few sandbox replies). ₹0.92 is an estimate assuming half are rescued |
 
 The console counts "rescues booked": a new slot, address or payment change the TMS accepted. It is not a delivery.
 

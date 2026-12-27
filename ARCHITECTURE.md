@@ -256,7 +256,8 @@ Eight tables (`docs/architecture/schema.sql` is the source of truth).
 7. `cases/store` changes the stage and records the event.
 
 The worker reads open failures every 20 minutes (all pages, 50 per page), contacts new ones, retries writes, sends
-one reminder after 45 minutes and hands a silent case to the desk after 90.
+one reminder after 45 minutes and hands a silent case to the desk after 90. Known ids are held in memory, so a read
+that finds nothing new costs no database query. The rate limiter keeps places for customers' writes.
 
 ## A lost TMS response
 1. The write is stored first, with a key derived from tenant, delivery, action, body and confirmation number.
@@ -283,3 +284,47 @@ Tests: 100 lost responses give 100 single bookings, with and without the TMS hon
 | Web chat instead of WhatsApp | ₹0, testable | Reaches no phone |
 | 50 open cases per desk key | Desk and TMS limits | A large backlog clears slowly |
 | Shared desk password, limited reviewer login | Enough for a pilot | No per-person accounts |
+
+## Browser voice call (not a phone call)
+It is off unless switched on. The desk can ring the customer's open chat page, or the customer can click
+**Talk by voice** there. It runs through Sarvam: one call per order, 3 minutes, 5 a day for all orders together.
+A turn still working after 12 seconds says it is noted and finishes in the background.
+Our rules answer each turn, as in the chat, and a booking still needs a clear yes. The
+words used are the ones Sarvam's speech-to-text reports to the chat page; the voice agent's own account of them is only
+compared, and a disagreement or nothing heard means it asks again. Address cases are never called.
+If two turns in a row cannot be used, it points to the chat and ends the call. On a call, "stop calling me" (English
+only) is answered with "Should we stop contacting you?", and only a yes opts out.
+
+- **What Sarvam receives:** the customer's voice and whatever they say, the replies spoken to them, a random id and a
+  short-lived call reference. Our replies are checked first, so we send no name, address, phone number or AWB.
+- **Recordings:** Sarvam keeps call data for its workspace retention period. We found no switch that turns recording
+  off. Sarvam's documents say data is kept indefinitely until a workspace owner sets a period, and that zero retention
+  is not offered for voice agents. Anything a customer says aloud is covered, even if they were asked to type it.
+- Set `VOICE_ENABLED` and the values listed with it in `.env.example`.
+
+## Known limits
+- **No real WhatsApp or SMS messages.** A web chat page only.
+- **A booked rescue is not a confirmed delivery.** The TMS reports no delivery, so there are no delivery or RTO figures.
+- **Some names and places can still reach the AI:** those with no clue word ("ramesh will take it") and some Hindi or
+  Tamil locality names. Masking works by patterns (`docs/architecture/05_AGENT.md`).
+- **Hindi and Hinglish are not reviewed by a native speaker**, neither replies nor recognised words. Tamil was,
+  on 26 and 27 December.
+- **"Release" for a stuck TMS change is tested offline only.**
+- Free AI: 15 requests a minute, 500 a day, frequent timeouts; a word list then handles simple replies.
+- Free hosting sleeps. New NDRs are read while idle only if a pinger keeps the server awake; contact also needs a
+  free place under 50 and a working TMS. Contact brings reminders, which wake the free database more often.
+- Failures over a day old use at most 10 of the 50 places (`BACKLOG_MAX_CASES`), so an old backlog clears slowly.
+  Silent cases still go to the desk: about 160 old ones a day, plus the new failures.
+- A city is proposed from the pincode only for 11 large cities; otherwise the customer is asked.
+- An unusual way of asking to stop can be missed. Reply STOP always works.
+- While the TMS is failing, a confirmation can take about 70 s. An unsent write goes to the desk after 30 minutes.
+- Signing out removes the browser's cookie; a copied cookie still works until it expires (12 hours).
+- Angry customers are given one contact, a public email set in `DESK_CONTACT`; no one is paged.
+- TMS limit of 30 calls a minute per key: in a burst, some bookings are confirmed later.
+- One shared desk password, and one public reviewer login. No per-person accounts. One instance only.
+- Anyone using the public reviewer login can write as a case's customer or as its desk, which can change that
+  sandbox shipment, and can close a case. The chat link lasts 12 hours.
+- After a customer books, the desk's Shipment card can show the earlier TMS status for up to a minute.
+- The chat page's limit of 20 messages is per order and resets when the server restarts. Many orders together can
+  still use up the free AI's 500 requests a day; the evaluation endpoints are not limited this way.
+- Voice: 5 calls a day in total. Anyone with a chat link can use one of them. "Right" is not yet counted as a yes.
