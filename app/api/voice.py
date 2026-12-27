@@ -1,11 +1,13 @@
 """The browser voice call: ringing on the chat page, the key-holding proxy, and each spoken turn."""
 import asyncio
+import logging
 import secrets
 import time
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from app.agent import replies as templates
 from app.agent.address import is_phrase, made_of, phrases
 from app.api import links
 from app.api.chat import _open
@@ -15,9 +17,10 @@ from app.cases.service import deadline_in
 from app.voice import calls, heard, speech
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("app.voice")
 
 SARVAM = "https://apps.sarvam.ai/api/app-runtime/"
-TURN_SECONDS = 20  # the agent is waiting with the customer on the line
+REPLY_SECONDS = 12.0  # every turn answers by then: the agent's tool gives up at 20, and the network takes some
 GRACE_SECONDS = 30
 HEARD_WAIT_SECONDS = 3.0  # the page's words may arrive just after the agent's tool call
 
@@ -113,16 +116,19 @@ async def heard_words(token: str, call: str, request: Request):
         raise Refused(404, "not_found", "Not found.")
     await limit(request, request.app.state.chatters)
     body = await read_body(request, Words)
-    request.app.state.voice_heard.add(str(case["id"]), body.text.strip(), time.monotonic())
+    text = body.text.strip()
+    if text:  # saved as heard, so the desk sees everything the customer said, used or not
+        saved = await store.save_customer_message(request.app.state.pool, case, text, None)
+        request.app.state.voice_heard.add(str(case["id"]), text, time.monotonic(), saved)
     return {"ok": True}
 
 
-async def _words(request: Request, case_id: str) -> str:
+async def _words(request: Request, case_id: str) -> tuple[str, int | None]:
     until = time.monotonic() + HEARD_WAIT_SECONDS
     while True:
-        words = request.app.state.voice_heard.take(case_id, time.monotonic())
+        words, saved = request.app.state.voice_heard.take(case_id, time.monotonic())
         if words or time.monotonic() >= until:
-            return words
+            return words, saved
         await asyncio.sleep(0.1)
 
 
@@ -140,13 +146,29 @@ async def turn(request: Request):
     case = case_id and await store.newest(pool, case_id)
     if not case:  # changed, or past the call's time
         return {"say": speech.in_language(speech.TIME_UP, "en"), "end": True}
-    heard_ = request.app.state.voice_heard
+    # The work is never cut short: if it is slow the agent is told so, and the result appears in the chat.
+    tasks = request.app.state.voice_tasks
+    task = asyncio.create_task(_turn(request, case, body))
+    tasks.add(task)
+    task.add_done_callback(lambda done: _finished(tasks, done))
+    done, _ = await asyncio.wait({task}, timeout=REPLY_SECONDS)
+    return task.result() if done else _say(speech.NOTED, case["language"], end=True)
+
+
+def _finished(tasks: set, task: asyncio.Task) -> None:
+    tasks.discard(task)
+    if not task.cancelled() and task.exception():
+        log.warning("voice turn failed: %s", type(task.exception()).__name__)
+
+
+async def _turn(request: Request, case, body: Turn) -> dict:
+    pool, heard_ = request.app.state.pool, request.app.state.voice_heard
     async with heard_.turns[str(case["id"])]:
         case = await store.newest(pool, case["id"])  # it may have changed while we waited
-        words = await _words(request, str(case["id"]))
+        words, saved = await _words(request, str(case["id"]))
         if not words and (first := heard_.repeated(body.call, body.said, time.monotonic())):
             return first  # the same request again: the same answer, and nothing is done twice
-        answer_ = await _answer(request, case, body, words)
+        answer_ = await _answer(request, case, body, words, saved)
         heard_.remember(body.call, body.said, answer_, time.monotonic())
         return answer_
 
@@ -156,12 +178,13 @@ def _say(lines: dict[str, str], language: str, end: bool = False) -> dict:
 
 
 async def _last_asked(pool, case) -> list[str]:
-    """What the chat last said to the customer."""
+    """What the chat last said to the customer, past anything they have said since."""
     asked = []
     for message in reversed(await store.conversation(pool, case["id"])):
-        if message["sender"] != "agent":
+        if message["sender"] != "customer":
+            asked.insert(0, message["body"])
+        elif asked:
             break
-        asked.insert(0, message["body"])
     return asked
 
 
@@ -179,7 +202,7 @@ async def _record(pool, case, event: str) -> None:
         await store.record(conn, case["id"], event, actor="customer")
 
 
-async def _answer(request: Request, case, body: Turn, words: str) -> dict:
+async def _answer(request: Request, case, body: Turn, words: str, saved: int | None) -> dict:
     """One thing the customer said, turned into one thing to say."""
     pool, service = request.app.state.pool, request.app.state.service
     heard_ = request.app.state.voice_heard
@@ -195,8 +218,7 @@ async def _answer(request: Request, case, body: Turn, words: str) -> dict:
     if await _stop_asked(pool, case):
         await _record(pool, case, "voice_stop_answered")
         if made_of(words, phrases("yes")):
-            message_id = await store.save_customer_message(pool, case, words[:2000], None)
-            replies = await service.opt_out(case, message_id, deadline_in(TURN_SECONDS))
+            replies = await service.opt_out(case, saved, deadline_in(request.app.state.settings.eval_budget_seconds))
             return _spoken(request, replies, case, case, end=True)
         if made_of(words, phrases("no")):  # a "no" to stopping, not to the delivery we proposed
             asked = await _last_asked(pool, case)
@@ -207,7 +229,8 @@ async def _answer(request: Request, case, body: Turn, words: str) -> dict:
     elif stopping and case["stage"] != "closed":
         await _record(pool, case, "voice_stop_asked")
         return _say(speech.STOP_ASK, language)
-    replies = await service.handle_message(str(case["id"]), words[:2000], deadline_in(TURN_SECONDS))
+    budget = request.app.state.settings.eval_budget_seconds  # as long as the chat would take
+    replies = await service.handle_message(str(case["id"]), words[:2000], deadline_in(budget), message_id=saved)
     now = await store.newest(pool, case["id"])
     if not replies:
         return _say(speech.BY_TEAM, now["language"], end=True)
@@ -215,6 +238,9 @@ async def _answer(request: Request, case, body: Turn, words: str) -> dict:
 
 
 def _spoken(request: Request, replies: list[str], case, now, *, end: bool) -> dict:
+    unsettled = {templates.render("write_unknown", language) for language in (case["language"], now["language"])}
+    if unsettled & set(replies):  # the booking is still being checked: never "booked", and no more questions
+        return _say(speech.NOTED, now["language"], end=True)
     said = speech.safe(replies, _private(request, case) + _private(request, now), now["language"])
     if "?" in said:  # never hang up on our own question
         end = False

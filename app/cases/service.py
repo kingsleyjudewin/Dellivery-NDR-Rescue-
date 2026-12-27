@@ -107,11 +107,14 @@ class Service:
 
     # ---- one customer message ----
 
-    async def handle_message(self, case_id: str, text: str, deadline: float, client_id: str | None = None) -> list[str]:
+    async def handle_message(self, case_id: str, text: str, deadline: float, client_id: str | None = None,
+                             message_id: int | None = None) -> list[str]:
+        """message_id: the text is already saved (a call saves each phrase as it is heard)."""
         case = await store.newest(self.pool, case_id)
         if case is None:
             raise NotFound()
-        message_id = await store.save_customer_message(self.pool, case, text, client_id)
+        if message_id is None:
+            message_id = await store.save_customer_message(self.pool, case, text, client_id)
         quick = privacy.prepare(text, privacy.Case(case["reason_code"])).understanding
         if quick and quick.intent == "opt_out":
             return await self.opt_out(case, message_id, deadline)  # no lease: STOP never waits

@@ -1,4 +1,6 @@
 """The browser voice call: off by default, one per case, limited, the key never leaves, and a yes is still needed."""
+import asyncio
+import dataclasses
 import time
 
 import httpx
@@ -140,7 +142,7 @@ def test_an_address_is_never_taken_by_voice(world):
     _, got = answer(world, case)
     reply = turn(world, got["call"], "my new address is flat 4, MG Road, pincode 560001")
     assert reply["say"] == speech.TYPE_IT["en"] and written(world) == 0
-    assert "MG Road" not in str(world.rows("SELECT body FROM messages"))
+    assert "MG Road" not in str(world.rows("SELECT draft FROM cases"))  # shown to the desk, never used
 
 
 def test_the_tool_needs_its_token(world):
@@ -340,3 +342,143 @@ def test_a_call_never_ends_on_a_question(replies, end, expected, monkeypatch):
     monkeypatch.setattr(voice_api, "_private", lambda request, case: [])
     case = {"language": "en"}
     assert voice_api._spoken(None, replies, case, case, end=end) == expected
+
+
+def customer_said(world):
+    return [row[0] for row in world.rows("SELECT body FROM messages WHERE sender='customer' ORDER BY id")]
+
+
+def test_the_desk_sees_everything_the_customer_said(world):
+    case = world.start()
+    chat, got = answer(world, case)
+    turn(world, got["call"], "tomorrow evening")
+    turn(world, got["call"], "hmm", said="yes")  # not used: the two disagree
+    hear(world, chat, got["call"], "one moment")  # never sent by the agent at all
+    turn(world, got["call"], "Stop calling me.")
+    turn(world, got["call"], "yes")
+    said = ["tomorrow evening", "hmm", "one moment", "Stop calling me.", "yes"]
+    assert customer_said(world) == said
+    world.login()
+    shown = world.client.get(f"/api/desk/cases/{case}").json()["messages"]
+    assert [m["text"] for m in shown if m["sender"] == "customer"] == said
+
+
+# ---- slow or lost answers from the model and the TMS ----
+
+def awb_of(world):
+    return world.rows("SELECT awb FROM cases")[0][0]
+
+
+def settle(world, seconds=20):
+    """Wait for the work the reply did not wait for."""
+    until = time.monotonic() + seconds
+    while world.client.app.state.voice_tasks:
+        assert time.monotonic() < until, "still working"
+        time.sleep(0.05)
+
+
+def proposed(world):
+    case = world.start()
+    chat, got = answer(world, case)
+    turn(world, got["call"], "tomorrow evening")
+    return case, chat, got["call"]
+
+
+def one_booking(world, chat):
+    settle(world)
+    assert world.fake.booked(awb_of(world)) == 1 and written(world) == 1
+    assert any(m["text"].startswith("Booked.") for m in world.client.get(chat).json()["messages"])
+
+
+def test_a_slow_model_is_answered_in_time_and_its_reply_reaches_the_chat(world, monkeypatch):
+    case = world.start()
+    chat, got = answer(world, case)
+    real = understand.call_model
+
+    async def slow(*args, **kwargs):
+        await asyncio.sleep(1)
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(understand, "call_model", slow)
+    monkeypatch.setattr(world.client.app.state.service, "understand", _slowed(world.client.app.state.service.understand))
+    monkeypatch.setattr(voice_api, "REPLY_SECONDS", 0.3)
+    began = time.monotonic()
+    reply = turn(world, got["call"], "tomorrow evening")
+    assert time.monotonic() - began < 0.9 and reply == {"say": speech.NOTED["en"], "end": True}
+    assert written(world) == 0
+    settle(world)
+    assert world.client.get(chat).json()["messages"][-1]["text"].endswith("Is that correct?") and written(world) == 0
+
+
+def _slowed(real, seconds=1.0):
+    async def understand_slowly(*args, **kwargs):
+        await asyncio.sleep(seconds)
+        return await real(*args, **kwargs)
+
+    return understand_slowly
+
+
+def test_a_slow_tms_is_answered_in_time_without_saying_booked_and_books_once(world, monkeypatch):
+    case, chat, call = proposed(world)
+    client = world.client.app.state.service.writer
+    send = client._send_once
+
+    async def slow(*args, **kwargs):
+        await asyncio.sleep(1.5)
+        return await send(*args, **kwargs)
+
+    monkeypatch.setattr(client, "_send_once", slow)
+    monkeypatch.setattr(voice_api, "REPLY_SECONDS", 0.3)
+    began = time.monotonic()
+    reply = turn(world, call, "yes")
+    assert time.monotonic() - began < 1.0 and reply == {"say": speech.NOTED["en"], "end": True}
+    assert world.fake.booked(awb_of(world)) == 0
+    assert post(world, call, "yes").json()["say"] == speech.NOTED["en"]  # sent again while still working
+    one_booking(world, chat)
+
+
+@pytest.mark.parametrize("fault", ["lost", "timeout", "lost_then_409"])
+def test_a_lost_tms_response_books_exactly_once(world, fault):
+    case, chat, call = proposed(world)
+    world.fake.write_faults.append(fault)
+    reply = turn(world, call, "yes")
+    assert reply["end"] is True
+    one_booking(world, chat)
+
+
+def test_a_booking_still_unsettled_is_not_called_booked(world):
+    case, chat, call = proposed(world)
+    world.fake.write_faults.extend(["timeout"] * 50)
+    world.client.app.state.settings = dataclasses.replace(world.client.app.state.settings, eval_budget_seconds=1)
+    assert turn(world, call, "yes") == {"say": speech.NOTED["en"], "end": True}
+    assert world.fake.booked(awb_of(world)) == 0
+
+
+def test_every_reply_is_due_within_fifteen_seconds():
+    assert voice_api.REPLY_SECONDS <= 13 and voice_api.HEARD_WAIT_SECONDS < voice_api.REPLY_SECONDS
+
+
+def test_sarvam_being_down_leaves_chat_and_evaluation_working(world):
+    def down(request):
+        raise httpx.ConnectError("no voice service")
+
+    world.client.app.state.voice_http = httpx.AsyncClient(transport=httpx.MockTransport(down))
+    case = world.start()
+    assert world.say(case, "tomorrow evening", "yes")[-1].startswith("Booked.")
+    assert world.rows("SELECT count(*) FROM events WHERE type LIKE 'voice%%'")[0][0] == 0
+    chat, got = answer(world, world.start())
+    refused = world.client.get(f"{chat}/call/{got['call']}/sarvam/{UPSTREAM}")
+    assert refused.status_code == 502 and "use the chat" in refused.json()["error"]["message"]
+    assert world.client.post(chat, json={"text": "tomorrow evening", "client_id": "after-sarvam-failed"}).status_code == 200
+
+
+def test_no_sarvam_credit_says_to_use_the_chat(world):
+    chat, got = answer(world, world.start())
+    world.client.app.state.voice_http = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(402, json={"error": "insufficient credits"})))
+    refused = world.client.get(f"{chat}/call/{got['call']}/sarvam/{UPSTREAM}")
+    assert refused.status_code == 502 and "use the chat" in refused.json()["error"]["message"]
+
+
+def test_the_daily_limit_is_five_calls_of_three_minutes():
+    assert calls.CALLS_PER_DAY == 5 and calls.CALL_SECONDS == 180

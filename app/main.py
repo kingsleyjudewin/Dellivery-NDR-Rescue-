@@ -94,6 +94,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.voice_turns = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.voice_http = llm_http
                 app.state.voice_heard = Heard()
+                app.state.voice_tasks = set()  # turns still working after their reply was due
                 app.state.chat_messages = chat_api.message_limiter()
                 app.state.hinters = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.worker, app.state.desk, task = None, None, None
@@ -107,6 +108,8 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 try:
                     yield
                 finally:
+                    if app.state.voice_tasks:  # let a booking in progress finish; the outbox covers a longer one
+                        await asyncio.wait(app.state.voice_tasks, timeout=10)
                     if task:
                         task.cancel()
                         await asyncio.gather(task, return_exceptions=True)

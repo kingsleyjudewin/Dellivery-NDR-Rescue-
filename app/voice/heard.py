@@ -21,7 +21,7 @@ class Heard:
     """Words waiting to be used, for one server process. A restart loses them, and the agent asks again."""
 
     def __init__(self):
-        self._waiting: dict[str, list[tuple[float, str]]] = {}
+        self._waiting: dict[str, list[tuple[float, str, int | None]]] = {}
         self._answers: dict[str, tuple[float, str, dict]] = {}
         self._failures: dict[str, int] = {}
         self.turns: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)  # one turn at a time per case
@@ -44,15 +44,18 @@ class Heard:
     def understood(self, call: str) -> None:
         self._failures.pop(call, None)
 
-    def add(self, case_id: str, words: str, now: float) -> None:
+    def add(self, case_id: str, words: str, now: float, message_id: int | None = None) -> None:
         for other in [k for k, v in self._waiting.items() if not v or v[-1][0] < now - FRESH_SECONDS]:
             del self._waiting[other]
-        self._waiting.setdefault(case_id, []).append((now, words))
+        self._waiting.setdefault(case_id, []).append((now, words, message_id))
         del self._waiting[case_id][:-KEPT]
 
-    def take(self, case_id: str, now: float) -> str:
-        """Everything recently heard and not yet used, then forgotten: no word answers two questions."""
-        return " ".join(words for at, words in self._waiting.pop(case_id, []) if at >= now - FRESH_SECONDS)
+    def take(self, case_id: str, now: float) -> tuple[str, int | None]:
+        """Everything recently heard and not yet used, then forgotten: no word answers two questions.
+
+        With it, the id of the last saved message, which the replies will answer."""
+        fresh = [(words, saved) for at, words, saved in self._waiting.pop(case_id, []) if at >= now - FRESH_SECONDS]
+        return " ".join(words for words, _ in fresh), fresh[-1][1] if fresh else None
 
 
 def _meaning(text: str) -> tuple:

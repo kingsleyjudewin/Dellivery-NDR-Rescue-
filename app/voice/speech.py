@@ -27,6 +27,10 @@ CHAT_NOW = {"en": "Please continue in the chat on your screen. Goodbye.",
             "hi": "कृपया अपनी स्क्रीन पर चैट में जारी रखें। नमस्ते।",
             "hinglish": "Screen par chat mein jaari rakhiye. Namaste.",
             "ta": "உங்கள் திரையில் உள்ள அரட்டையில் தொடருங்கள். வணக்கம்."}
+NOTED = {"en": "We have noted this and will confirm in the chat.",
+         "hi": "हमने इसे नोट कर लिया है और चैट में पुष्टि करेंगे।",
+         "hinglish": "Humne note kar liya hai, chat mein confirm karenge.",
+         "ta": "இதைக் குறித்துக்கொண்டோம், அரட்டையில் உறுதிப்படுத்துவோம்."}
 STOP_ASK = {"en": "Should we stop contacting you?",
             "hi": "क्या हम आपसे संपर्क करना बंद कर दें?",
             "hinglish": "Kya hum aapse contact karna band kar dein?",

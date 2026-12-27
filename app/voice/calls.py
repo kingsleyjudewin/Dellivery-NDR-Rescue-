@@ -7,7 +7,7 @@ A call's history is the case's timeline, so no table is added.
 from app.cases import store
 
 CALL_SECONDS = 180
-CALLS_PER_DAY = 10  # in total, every case together
+CALLS_PER_DAY = 5  # in total, every case together
 RING_SECONDS = 120
 
 USED = "A voice call was already made or declined for this order. Please continue in the chat."
