@@ -12,7 +12,7 @@ const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).sli
 export function Chat({ token }: { token: string }) {
   const client = useQueryClient();
   const path = `/api/chat/${token}`;
-  const found = useQuery({ queryKey: ["chat", token], queryFn: () => api<{ messages: Line[]; ringing?: boolean }>(path), refetchInterval: 3000 });
+  const found = useQuery({ queryKey: ["chat", token], queryFn: () => api<{ messages: Line[]; ringing?: boolean; can_call?: boolean }>(path), refetchInterval: 3000 });
   const [text, setText] = useState("");
   const id = useRef(newId());
   const send = useMutation({
@@ -35,7 +35,7 @@ export function Chat({ token }: { token: string }) {
         <h1 className="text-card font-semibold tracking-[-0.005em]">Dellivery delivery help</h1>
         <p className="label">Automated assistant. Reply STOP to stop messages.</p>
       </header>
-      <Call path={path} ringing={!!found.data?.ringing} />
+      <Call path={path} ringing={!!found.data?.ringing} canCall={!!found.data?.can_call} />
       <ol className="flex flex-1 flex-col gap-4 px-5 py-6 text-[0.9375rem]">
         {found.isPending && <li role="status" aria-label="Loading" className="grid gap-3"><span className="skeleton h-9 w-3/4" /><span className="skeleton h-9 w-1/2" /></li>}
         {found.data?.messages.map((m, i) => (

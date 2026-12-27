@@ -1,4 +1,4 @@
-/** The browser voice call: it rings on the open chat page. Not a phone call. */
+/** The browser voice call: the desk rings the open chat page, or the customer starts it here. Not a phone call. */
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { ConversationAgent, InteractionConfig } from "@sarvam/voice-agents-sdk/browser";
@@ -9,7 +9,7 @@ type State = "idle" | "connecting" | "live" | "ended";
 // Said for any failure of the voice service itself, such as no credit: the chat still works
 const NO_CALL = "The voice call could not start. Please continue in this chat.";
 
-export function Call({ path, ringing }: { path: string; ringing: boolean }) {
+export function Call({ path, ringing, canCall }: { path: string; ringing: boolean; canCall: boolean }) {
   const [state, setState] = useState<State>("idle");
   const [problem, setProblem] = useState("");
   const [left, setLeft] = useState(0);
@@ -25,12 +25,12 @@ export function Call({ path, ringing }: { path: string; ringing: boolean }) {
   };
   useEffect(() => hangUp, []); // leaving the page ends the call
 
-  const answer = async () => {
+  const connect = async (how: "answer" | "start") => {
     setState("connecting");
     setProblem("");
     let got: Answered;
     try {
-      got = await api<Answered>(`${path}/call/answer`, {});
+      got = await api<Answered>(`${path}/call/${how}`, {});
     } catch (error) {
       setProblem((error as Error).message); // our server's own words, such as the daily limit
       setState("ended");
@@ -77,21 +77,23 @@ export function Call({ path, ringing }: { path: string; ringing: boolean }) {
   };
 
   const rings = ringing && state === "idle";
-  if (!rings && state === "idle" && !problem) return null;
+  const offers = !rings && canCall && state === "idle";
+  if (!rings && !offers && state === "idle" && !problem) return null;
   return (
     <section aria-label="Browser voice call" className="border-b border-line bg-wash px-5 py-3">
       <div className="flex items-center justify-between gap-3">
         <p role="status" className="font-medium">
-          {rings ? "Incoming browser voice call" : state === "connecting" ? "Connecting…"
+          {rings ? "Incoming browser voice call" : offers ? "Would you rather talk?" : state === "connecting" ? "Connecting…"
             : state === "live" ? `Browser voice call · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`
               : "Browser voice call ended. Please continue in this chat."}
         </p>
         <div className="flex gap-2">
-          {rings && <><button className="btn-main h-10 px-4" onClick={answer}>Answer</button><button className="btn h-10 px-4" onClick={decline}>Decline</button></>}
+          {rings && <><button className="btn-main h-10 px-4" onClick={() => connect("answer")}>Answer</button><button className="btn h-10 px-4" onClick={decline}>Decline</button></>}
+          {offers && <button className="btn-main h-10 px-4" onClick={() => connect("start")}>Talk by voice</button>}
           {state === "live" && <button className="btn h-10 px-4" onClick={hangUp}>End call</button>}
         </div>
       </div>
-      {rings && <p className="label mt-1">Uses your microphone. Do not say your address; type it in this chat.</p>}
+      {(rings || offers) && <p className="label mt-1">{offers && "A browser voice call. "}Uses your microphone. Do not say your address; type it in this chat.</p>}
       {problem && <p role="alert" className="mt-1 text-bad">{problem}</p>}
     </section>
   );

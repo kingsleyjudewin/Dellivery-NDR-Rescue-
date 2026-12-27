@@ -482,3 +482,40 @@ def test_no_sarvam_credit_says_to_use_the_chat(world):
 
 def test_the_daily_limit_is_five_calls_of_three_minutes():
     assert calls.CALLS_PER_DAY == 5 and calls.CALL_SECONDS == 180
+
+
+def chat_of(world, case):
+    world.login()
+    path = world.client.get(f"/api/desk/cases/{case}").json()["chat_path"]
+    world.client.cookies.clear()
+    return "/api/chat/" + path.removeprefix("/c/")
+
+
+def test_the_customer_can_start_the_one_call_themselves(world):
+    case = world.start()
+    chat = chat_of(world, case)
+    assert world.client.get(chat).json()["can_call"] is True
+    got = world.client.post(f"{chat}/call/start")
+    assert got.status_code == 200 and got.json()["config"]["agent_variables"] == {"call_ref": got.json()["call"]}
+    assert "can_call" not in world.client.get(chat).json()
+    again = world.client.post(f"{chat}/call/start")
+    assert again.status_code == 409 and again.json()["error"]["message"] == calls.USED
+
+
+def test_the_customer_is_held_to_the_same_limits(world, monkeypatch):
+    monkeypatch.setattr(calls, "CALLS_PER_DAY", 1)
+    address = chat_of(world, world.start("ADDRESS_ISSUE"))
+    assert "can_call" not in world.client.get(address).json()
+    assert world.client.post(f"{address}/call/start").status_code == 409
+    first, second = chat_of(world, world.start()), chat_of(world, world.start())
+    assert world.client.post(f"{first}/call/start").status_code == 200
+    assert "can_call" not in world.client.get(second).json()
+    refused = world.client.post(f"{second}/call/start")
+    assert refused.status_code == 409 and refused.json()["error"]["message"] == calls.DAY_FULL
+
+
+def test_a_customer_cannot_start_a_call_when_voice_is_off(empty_database, monkeypatch):
+    with desk_world(empty_database, monkeypatch) as w:
+        chat = chat_of(w, w.start())
+        assert "can_call" not in w.client.get(chat).json()
+        assert w.client.post(f"{chat}/call/start").status_code == 404

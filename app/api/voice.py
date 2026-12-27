@@ -69,6 +69,17 @@ async def answer(token: str, request: Request):
         "initial_bot_message": speech.safe(asked, _private(request, case), case["language"]) if asked else None}}
 
 
+@router.post("/chat/{token}/call/start")
+async def start(token: str, request: Request):
+    """The customer asks to talk: the same call, with the same limits, without waiting for the desk to ring."""
+    _settings(request)
+    case_id, _ = await _open(request, token)
+    case = await store.newest(request.app.state.pool, case_id)
+    if why := await calls.request(request.app.state.pool, case, "customer"):
+        raise Refused(409, "call_refused", why)
+    return await answer(token, request)
+
+
 @router.post("/chat/{token}/call/decline")
 async def decline(token: str, request: Request):
     _settings(request)

@@ -73,8 +73,12 @@ async def read(token: str, request: Request):
     messages = await store.conversation(request.app.state.pool, case_id)
     found = {"messages": [{"sender": m["sender"], "text": shown(m["body"]), "at": m["created_at"].isoformat()} for m in messages]}
     pool = request.app.state.pool
-    if request.app.state.settings.voice_ready and await calls.ringing(pool, await store.newest(pool, case_id)):
-        found["ringing"] = True
+    if request.app.state.settings.voice_ready:
+        case = await store.newest(pool, case_id)
+        if await calls.ringing(pool, case):
+            found["ringing"] = True
+        elif await calls.refusal(pool, case) is None:
+            found["can_call"] = True
     return found
 
 
