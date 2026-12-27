@@ -13,6 +13,7 @@ from app.api.common import Refused, limit, read_body
 from app.cases import store
 from app.cases.service import NotFound, deadline_in
 from app.tms.limiter import Limiter
+from app.voice import calls
 
 router = APIRouter(prefix="/api/chat")
 
@@ -70,7 +71,11 @@ async def _open(request: Request, token: str) -> tuple[str, Callable[[str], str]
 async def read(token: str, request: Request):
     case_id, shown = await _open(request, token)
     messages = await store.conversation(request.app.state.pool, case_id)
-    return {"messages": [{"sender": m["sender"], "text": shown(m["body"]), "at": m["created_at"].isoformat()} for m in messages]}
+    found = {"messages": [{"sender": m["sender"], "text": shown(m["body"]), "at": m["created_at"].isoformat()} for m in messages]}
+    pool = request.app.state.pool
+    if request.app.state.settings.voice_ready and await calls.ringing(pool, await store.newest(pool, case_id)):
+        found["ringing"] = True
+    return found
 
 
 @router.post("/{token}")

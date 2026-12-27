@@ -11,7 +11,7 @@
   en: ["yes", "yes correct", "correct", "yes that is correct", "ok", "okay", "yes please", "confirm", "confirmed"]
   hi: ["हाँ", "हां", "हाँ सही है", "हां सही है", "सही है", "जी हाँ", "ठीक है"]
   hinglish: ["haan", "han", "ha", "haan sahi hai", "sahi hai", "haan ji", "ji haan", "theek hai", "thik hai"]
-  ta: ["ஆம்", "ஆமாம்", "ஆம் சரி", "சரி", "aama", "aamaam", "aama seri", "seri"]
+  ta: ["ஆம்", "ஆமாம்", "ஆமா", "ஆம் சரி", "சரி", "aama", "aamaam", "aama seri", "seri"]
 
 # Common words that show which language a locally handled message is in (05, "Language").
 language_words:
@@ -159,17 +159,17 @@ slots:
     en: ["morning"]
     hi: ["सुबह"]
     hinglish: ["subah", "subha"]
-    ta: ["காலை", "kaalai", "kalai"]
+    ta: ["காலை", "காலையில", "காலையில்", "kaalai", "kalai", "kaalaila"]
   afternoon:
     en: ["afternoon", "noon"]
     hi: ["दोपहर"]
     hinglish: ["dopahar", "dopehar", "dopher"]
-    ta: ["மதியம்", "madhiyam", "mathiyam"]
+    ta: ["மதியம்", "மதியத்துல", "மதியத்தில்", "madhiyam", "mathiyam"]
   evening:
     en: ["evening"]
     hi: ["शाम"]
     hinglish: ["shaam", "sham"]
-    ta: ["மாலை", "maalai", "saayangalam"]
+    ta: ["மாலை", "மாலையில", "மாலையில்", "maalai", "maalaila", "saayangalam"]
   any:
     en: ["any time", "anytime"]
     hi: ["कभी भी", "किसी भी समय"]

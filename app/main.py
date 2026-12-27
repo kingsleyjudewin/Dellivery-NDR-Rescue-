@@ -18,6 +18,7 @@ from app.api import chat as chat_api
 from app.api import desk as desk_api
 from app.api import eval as eval_api
 from app.api import hooks as hooks_api
+from app.api import voice as voice_api
 from app.api.common import FailedLogins, Refused, error_response
 from app.cases import store
 from app.cases.desk import Desk
@@ -29,6 +30,7 @@ from app.tms.client import TmsClient, TmsKeyRefused, new_http_client
 from app.tms.limiter import Limiter
 from app.tms.writer import Writer
 from app.worker import Worker
+from app.voice.heard import Heard
 
 REQUESTS_PER_MINUTE = 60  # per caller of the evaluation endpoints
 LOGINS_PER_MINUTE = 10  # slows password guessing
@@ -73,7 +75,8 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
         settings = load_settings()
         logs.setup()
         for secret in (settings.llm_api_key, settings.groq_api_key, settings.encryption_key, settings.pii_pepper, settings.tms_api_key,
-                       settings.desk_password, settings.cookie_secret, settings.hook_secret):
+                       settings.desk_password, settings.cookie_secret, settings.hook_secret,
+                       settings.sarvam_api_key, settings.voice_tool_token):
             if secret:
                 logs.hide(secret)
         store.REMINDER_MINUTES = settings.reminder_minutes
@@ -88,6 +91,9 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                 app.state.logins = Limiter(limit=LOGINS_PER_MINUTE)
                 app.state.failed_logins = FailedLogins()
                 app.state.chatters = Limiter(limit=REQUESTS_PER_MINUTE)
+                app.state.voice_turns = Limiter(limit=REQUESTS_PER_MINUTE)
+                app.state.voice_http = llm_http
+                app.state.voice_heard = Heard()
                 app.state.chat_messages = chat_api.message_limiter()
                 app.state.hinters = Limiter(limit=REQUESTS_PER_MINUTE)
                 app.state.worker, app.state.desk, task = None, None, None
@@ -108,7 +114,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
             await pool.close()
 
     app = FastAPI(title="Dellivery Rescue", lifespan=lifespan)
-    for router in (eval_api.router, desk_api.router, chat_api.router, hooks_api.router):
+    for router in (eval_api.router, desk_api.router, chat_api.router, hooks_api.router, voice_api.router):
         app.include_router(router)
     web.serve(app)
 

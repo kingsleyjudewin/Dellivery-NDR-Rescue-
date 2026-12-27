@@ -9,6 +9,7 @@ from app.agent.privacy import HANDLE, LONG_NUMBER
 DIGITS = re.compile(r"\d{6,}")
 # The server logs each request path, and a chat link's token opens that conversation.
 CHAT_LINK = re.compile(r"(/(?:api/chat|c)/)[^\s/?\"]+")
+VOICE_CALL = re.compile(r"(/call/)(?!answer|decline)[^\s/?\"]+")  # lets its holder speak as the customer
 _secrets: set[str] = set()
 HELD_LIMIT = 5000  # the newest names and address lines; older ones have left every running request
 _held: dict[str, None] = {}
@@ -46,6 +47,7 @@ def hide(secret: str) -> None:
 
 def redact(text: str) -> str:
     text = CHAT_LINK.sub(r"\1[token]", text)  # first: a secret replaced inside the path would hide it
+    text = VOICE_CALL.sub(r"\1[token]", text)
     for secret in _secrets:
         text = text.replace(secret, "[key]")
     text = _without_held(HANDLE.sub("[email]", text))

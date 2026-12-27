@@ -16,6 +16,7 @@ from app.agent.privacy import hide_numbers
 from app.api.common import Refused, is_https, limit, read_body
 from app.cases import desk as desk_actions
 from app.cases import store
+from app.voice import calls
 
 router = APIRouter(prefix="/api/desk")
 
@@ -203,6 +204,8 @@ async def case(case_id: str, request: Request):
         "opted_out": await store.is_opted_out(state.pool, full),
         "chat_path": "/c/" + links.make(settings.cookie_secret, "chat", str(row["id"])),
     }
+    if settings.voice_ready:
+        detail["voice"] = {"why_not": await calls.refusal(state.pool, full), "ringing": await calls.ringing(state.pool, full)}
     return _for_reviewer(detail, settings, str(row["id"])) if who == REVIEWER else detail
 
 
@@ -247,6 +250,19 @@ async def _change(request: Request, case_id: str, model, change, reviewer_may: b
 async def takeover(case_id: str, request: Request):
     await _change(request, case_id, None, lambda desk, row, who, _: desk.take_over(row, who), reviewer_may=True)
     return _row(await _find(request, case_id))
+
+
+@router.post("/cases/{case_id}/voice")
+async def voice(case_id: str, request: Request):
+    """Ring the customer's open chat page. The reviewer may: it reaches no real phone, and calls are limited."""
+    operator = _operator(request)
+    if not request.app.state.settings.voice_ready:
+        raise Refused(404, "not_found", "Not found.")
+    row = await _find(request, case_id)
+    full = await store.newest(request.app.state.pool, row["id"])
+    if why := await calls.request(request.app.state.pool, full, operator):
+        raise Refused(409, "not_allowed", why)
+    return {"ok": True}
 
 
 @router.post("/cases/{case_id}/messages")

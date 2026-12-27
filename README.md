@@ -181,6 +181,21 @@ last-24-hours-first order, the limit of 10 places for older failures, and "Relea
 The expired-booking rule of `c4bfd77` is tested against a simulated TMS only. Also not tested live: a desk screen
 showing an unanswered write, and an expired desk session.
 
+## Browser voice call (off by default)
+The desk can ring the customer's open chat page. It is a browser voice call through Sarvam, not a phone call: one per
+order, 3 minutes, 10 a day. Our rules answer each turn, as in the chat, and a booking still needs a clear yes. The
+words used are the ones Sarvam's speech-to-text reports to the chat page; the voice agent's own account of them is only
+compared, and a disagreement or nothing heard means it asks again. Address cases are never called.
+If two turns in a row cannot be used, it points to the chat and ends the call. On a call, "stop calling me" (English
+only) is answered with "Should we stop contacting you?", and only a yes opts out.
+
+- **What Sarvam receives:** the customer's voice and whatever they say, the replies spoken to them, a random id and a
+  short-lived call reference. Our replies are checked first, so we send no name, address, phone number or AWB.
+- **Recordings:** Sarvam keeps call data for its workspace retention period. We found no switch that turns recording
+  off. Sarvam's documents say data is kept indefinitely until a workspace owner sets a period, and that zero retention
+  is not offered for voice agents. Anything a customer says aloud is covered, even if they were asked to type it.
+- Set `VOICE_ENABLED` and the values listed with it in `.env.example`.
+
 ## Limits
 - **No real WhatsApp or SMS messages.** A web chat page only.
 - **A booked rescue is not a confirmed delivery.** The TMS reports no delivery, so there are no delivery or RTO figures.

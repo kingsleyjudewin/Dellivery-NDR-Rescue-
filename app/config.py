@@ -36,6 +36,20 @@ class Settings:
     reviewer_password: str = ""  # a public, limited desk login; off when empty
     cookie_secret: str = ""
     hook_secret: str = ""  # the webhook is off without it
+    # The browser voice call (Sarvam). Off by default
+    voice_enabled: bool = False
+    sarvam_api_key: str = ""  # stays on the server
+    voice_tool_token: str = ""  # the voice agent's tool must send it
+    sarvam_org_id: str = ""
+    sarvam_workspace_id: str = ""
+    sarvam_app_id: str = ""
+    sarvam_app_version: str = ""  # empty: the latest committed version
+
+    @property
+    def voice_ready(self) -> bool:
+        return bool(self.voice_enabled and self.desk_enabled and self.sarvam_api_key and self.voice_tool_token
+                    and self.sarvam_org_id
+                    and self.sarvam_workspace_id and self.sarvam_app_id)
 
     @property
     def desk_enabled(self) -> bool:
@@ -70,6 +84,10 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         quiet_hours=_hours(value("QUIET_HOURS")),
         reminder_minutes=int(value("REMINDER_MINUTES", "45")), handoff_minutes=int(value("HANDOFF_MINUTES", "90")),
         desk_password=value("DESK_PASSWORD"), reviewer_password=value("REVIEWER_PASSWORD"), cookie_secret=value("COOKIE_SECRET"), hook_secret=value("HOOK_SECRET"),
+        voice_enabled=value("VOICE_ENABLED").lower() == "true", sarvam_api_key=value("SARVAM_API_KEY"),
+        voice_tool_token=value("VOICE_TOOL_TOKEN"),
+        sarvam_org_id=value("SARVAM_ORG_ID"), sarvam_workspace_id=value("SARVAM_WORKSPACE_ID"),
+        sarvam_app_id=value("SARVAM_APP_ID"), sarvam_app_version=value("SARVAM_APP_VERSION"),
         database_url=value("DATABASE_URL"), llm_api_key=value("LLM_API_KEY"),
         encryption_key=value("ENCRYPTION_KEY"), pii_pepper=value("PII_PEPPER"), desk_contact=value("DESK_CONTACT"),
         tms_base_url=value("TMS_BASE_URL", DEFAULT_TMS_URL), llm_model=value("LLM_MODEL", DEFAULT_MODEL), groq_api_key=value("GROQ_API_KEY"),

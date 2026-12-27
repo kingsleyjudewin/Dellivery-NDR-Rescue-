@@ -8,7 +8,7 @@ import { Link } from "./router";
 import { Card, Confirm, Empty, Notice, Operator, Shell, Status, TestData, Toast } from "./ui";
 
 const DONE: Record<string, string> = {
-  takeover: "You have taken over. The agent is silent.", messages: "Message sent.", actions: "Change sent to the TMS.",
+  takeover: "You have taken over. The agent is silent.", voice: "The customer's chat page is ringing.", messages: "Message sent.", actions: "Change sent to the TMS.",
   handback: "Handed back to the agent.", close: "Case closed.", check: "TMS checked.", release: "Released.",
 };
 
@@ -247,9 +247,15 @@ function Controls({ c, mine, change }: { c: CaseDetail; mine: boolean; change: C
   return (
     <div className="sticky bottom-0 z-10 grid gap-2 rounded-b-card border-t border-line bg-wash px-4 py-3">
       {change.error && <p role="alert" className="text-bad">{change.error.message}</p>}
+      {c.voice && !closed && (c.voice.ringing
+        ? <p className="label">Browser voice call ringing on the customer's open chat page.</p>
+        : c.voice.why_not && <p className="label">{c.voice.why_not}</p>)}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Status value={[state, mine && !closed ? "green" : c.opted_out || (c.owner === "human" && !closed && !takenByOther) ? "red" : "grey"]} />
         <div className="flex flex-wrap gap-2">
+          {c.voice && !c.voice.why_not && !c.voice.ringing && (
+            <button className="btn" disabled={change.isPending} onClick={() => change.mutate({ verb: "voice" })}>Start browser voice call</button>
+          )}
           {!closed && !mine && !takenByOther && (
             <button className="btn-main" disabled={change.isPending} onClick={() => change.mutate({ verb: "takeover" })}>Take over</button>
           )}
