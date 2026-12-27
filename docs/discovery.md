@@ -1,62 +1,56 @@
 # Discovery note: NDR rescue pilot
 
-Sources: the client brief, the kick-off call, the sample files and the TMS sandbox. Client figures are theirs and
-could not be checked.
+## 1. Users
+- **Customer:** fix a failed delivery in their own words and language, and a STOP that works.
+- **NDR desk (40 people in Gurugram, lead Fatima):** see each conversation, take it over, get only what needs a person.
+- **Ritu, head of last-mile operations:** lower returns, a count of rescues, and the cost of each one.
+- **Brands (10 in the data):** fewer returns, and no refund, discount or free delivery promised in their name.
 
-## Users
-| Person | Needs |
-|---|---|
-| Customer (English, Hindi, Hinglish, Tamil; sometimes angry) | Say what they want in their own words; no promise that is not kept; STOP means stop |
-| NDR desk (lead: Fatima) | See every conversation, take over, not be flooded |
-| Ops head (Ritu) | Rescues counted; cost per rescue (over ₹10 needs a case for finance) |
-| TMS owner (Karan) | 30 calls a minute per key, pincode check before an address write, no double booking |
+## 2. Today's process
+1. The courier fails to deliver. About 18% of cash-on-delivery shipments fail on the first attempt.
+2. The failure is recorded as an NDR with a reason. In 2,000 sample events: not reachable 757, address 462, later date 270, refused 266, cash not ready 245.
+3. The desk calls customers from a spreadsheet.
+4. It reaches about 35% of them.
+5. The call usually comes after the courier has marked the parcel for return.
+6. The parcel goes back to origin. Freight costs the brand ₹150 to ₹200.
 
-## Today's process
-About 18% of cash-on-delivery shipments fail on the first attempt. A 40-person desk in Gurugram phones customers
-from a spreadsheet and reaches about 35% of them, often after the courier has already marked the parcel for
-return. Each return to origin (RTO) costs the brand ₹150 to ₹200, and brands are leaving over it.
+It breaks at steps 4 and 5: most customers are not reached, the rest late. Brands are leaving over return rates.
 
-## Success metrics
-Targets are the client's, to be met in 4 weeks on pilot brands.
+## 3. Success metrics
+Targets are for pilot brands, in 4 weeks.
 
-| Metric | Baseline | Target | How measured | Can the sandbox prove it? |
-|---|---|---|---|---|
-| RTO rate | 31% | Below 24% | Shipments returned ÷ all failed shipments, from TMS final status, 4 weeks of pilot brands against the 4 weeks before | **No.** It has no courier outcome |
-| Re-attempt success | Not given | Above 70% | Delivered ÷ re-attempts booked, from TMS delivery status | **No.** It never reports "delivered" |
-| Median time to resolve | Not given | Under 2 hours | First message to outcome written in the TMS; the console shows the median | **Partly.** Timing is real, customers are testers |
-| Reach after a failed attempt | About 35% reached, late | Every customer within 30 minutes | Failed-attempt time to first message | **Partly.** One live trial took 7 minutes |
-| Cost per rescued shipment | Not given | ₹10 or less | Messages plus AI tokens ÷ rescues booked | About ₹0.46 per contacted customer. Live ₹15.5 (27 Dec; few sandbox replies). ₹0.92 is an estimate assuming half are rescued |
-
-The console counts "rescues booked": a new slot, address or payment change the TMS accepted. It is not a delivery.
-
-## Scope
-- Failed deliveries (all five courier reasons) recovered by chat in English, Hindi, Hinglish and Tamil.
-- New slot (today to 3 days ahead, never Sunday), corrected address with pincode check, online payment, return.
-- One reminder, then the desk. STOP stops messages. The desk sees every case, takes over, acts and closes.
-- TMS rate limit, retries and no double booking. Masking before AI calls. Cost per rescue.
-
-## Non-scope
-- Real WhatsApp or SMS sending, and voice calls. A web chat page stands in for the channel.
-- Refunds, discounts or free delivery: never offered.
-- Delivery and RTO reporting: the sandbox has no data for it.
-- Operator accounts and roles beyond a desk login and a limited reviewer login. More than one server instance.
-
-## Risks
-| Risk | Effect | Response | Left open |
+| Metric | Today | Target | How to measure |
 |---|---|---|---|
-| A lost TMS response leads to a second booking | Courier penalised | Saved first, same key on retry, read back, one live booking per order | None seen |
-| The TMS is down | Changes delayed | Customer told "will confirm", never "booked"; retried; desk after 30 minutes | Slow replies (about 70 s) |
-| Personal data reaches the AI | Legal breach | Numbers, emails and held names and addresses masked; address messages read locally | Pattern matching can miss a name or place |
-| The agent misreads a customer | Wrong change | Fixed rules, restated, needs a yes | Hindi and Hinglish wording not checked by a native speaker |
-| Many silent customers | Desk flooded | One reminder, brand filter, limit on old cases | Queue needs staff or a closing rule |
+| RTO rate | 31% on pilot brands | Below 24% | Returned ÷ failed shipments, from TMS final status |
+| Re-attempt success | Not given | Above 70% | Delivered ÷ re-attempts booked, from TMS delivery status |
+| Median time to resolve | Not given | Under 2 hours | First message to outcome written in the TMS |
+| First message | Not given | Within 30 minutes of the failed attempt | Failed-attempt time to first message |
+| Cost per rescue | Not given | ₹10 or less | Messages plus AI tokens ÷ rescues booked. Live on 27 December: ₹15.5 per rescue (few sandbox customers reply), about ₹0.46 per contacted customer. ₹0.92 is an estimate that assumes half are rescued |
 
-## Where the brief and reality pull apart
-| Said | Found | Decision |
+The sandbox reports no deliveries, so RTO rate and re-attempt success cannot be proved here.
+
+## 4. Scope
+- A web chat for all five failure reasons, in four languages.
+- A new slot (today to 3 days ahead, no Sunday), a corrected address with pincode check, online payment, or return.
+- Nothing is written to the TMS without the customer's yes. "Booked" is said only after the TMS accepts.
+- New failures are contacted by a background job. One reminder, then the desk. STOP stops messages.
+- A desk console: list, filters, takeover, actions, metrics.
+- A browser voice call, 5 a day. It is not a phone call.
+
+## 5. Non-scope
+- **WhatsApp and SMS:** no business number or templates; nothing reaches a phone.
+- **Phone calls:** browser voice shows the flow at no cost.
+- **Refunds, discounts, free delivery:** the client forbids promising them.
+- **Delivery and RTO reports:** the sandbox has no data for them.
+- **Staff accounts and roles:** one desk password and a limited reviewer login are enough for a pilot.
+- **A second app server:** the rate limiter is held in memory.
+
+## 6. Risks
+| Risk | What could happen | What we do about it |
 |---|---|---|
-| Reach every customer within 30 minutes | The free host sleeps; 30 calls a minute; 50 open cases at once | New failures read every 20 minutes; needs the pinger, a free place and a working TMS |
-| Success: fewer returns, more delivered re-attempts | No delivery report exists | Count "rescues booked" only |
-
-## Questions for the client
-1. WhatsApp or SMS, and who owns the business number and templates?
-2. Quiet hours (473 of 2,000 sample failures fall between midnight and 6 AM), against the 30-minute target?
-3. Can the TMS report delivery? Without it two of the three targets cannot be measured.
+| A TMS response is lost | A second booking; the courier is penalised | Save first, resend with the same key, read back. The database allows one live booking per order |
+| The TMS is down | Changes arrive late | Tell the customer it will be confirmed, never "booked". Retry; after 30 minutes the desk takes it |
+| Personal data reaches the AI | A legal breach | Mask before every AI call. Some names and places can still get through |
+| A message is misread | A wrong change | The AI only labels; fixed rules decide. Hard test, first run: 54 of 60. Hindi is not checked by a native speaker |
+| Few customers reply | The desk queue floods: 302 waiting on 27 December | One reminder, a limit on old failures. The queue still needs staff or a closing rule |
+| Free AI and hosting limits | Slow or missed contact: 50 open cases, about 500 AI calls a day | A word list covers simple replies. A pilot needs paid plans |
