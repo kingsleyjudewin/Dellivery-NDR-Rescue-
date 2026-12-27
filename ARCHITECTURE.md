@@ -187,7 +187,7 @@ Write statuses: `pending`, `unknown`, `acknowledged`, `verified`, `rejected`, `m
 | Postgres as the work list, no queue | Survives restarts; no extra service | A loop polls the database |
 | Address read by our own parser | Addresses stay away from the AI | More follow-up questions |
 | Free hosting and free AI tier | No running cost | Sleeps without a ping; AI timeouts and daily limit |
-| Browser voice, not phone calls | No number or call charges | The customer must have the chat page open |
+| Browser voice, not phone calls | The voice provider could not issue a number during the build | The customer must have the chat page open |
 
 ## Known limits
 - No real WhatsApp or SMS. Nothing reaches a phone.

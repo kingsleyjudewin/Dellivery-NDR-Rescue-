@@ -21,7 +21,7 @@ Targets are for pilot brands, in 4 weeks.
 
 | Metric | Today | Target | How to measure |
 |---|---|---|---|
-| RTO rate | 31% on pilot brands | Below 24% | Returned ÷ failed shipments, from TMS final status |
+| RTO rate | 31% on pilot brands | Below 24% | Returned / shipped cash-on-delivery orders, from TMS final status. The brief does not define it, so agree this with Ritu first. |
 | Re-attempt success | Not given | Above 70% | Delivered ÷ re-attempts booked, from TMS delivery status |
 | Median time to resolve | Not given | Under 2 hours | First message to outcome written in the TMS |
 | First message | Not given | Within 30 minutes of the failed attempt | Failed-attempt time to first message |
@@ -39,7 +39,7 @@ The sandbox reports no deliveries, so RTO rate and re-attempt success cannot be 
 
 ## 5. Non-scope
 - **WhatsApp and SMS:** no business number or templates; nothing reaches a phone.
-- **Phone calls:** browser voice shows the flow at no cost.
+- **Phone calls:** The voice provider could not issue a number during the build. The browser call uses the same rules.
 - **Refunds, discounts, free delivery:** the client forbids promising them.
 - **Delivery and RTO reports:** the sandbox has no data for them.
 - **Staff accounts and roles:** one desk password and a limited reviewer login are enough for a pilot.
