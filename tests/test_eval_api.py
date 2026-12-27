@@ -93,11 +93,11 @@ def test_disabled_endpoints_look_absent(setup, monkeypatch):
     assert fake.calls == []
 
 
-def test_one_address_gets_60_requests_a_minute(setup):
+def test_one_address_gets_600_requests_a_minute(setup):
     _, fake = setup
     with client_for(fake) as client:
-        codes = [say(client, "not-an-id", "hi").status_code for _ in range(61)]
-    assert codes == [404] * 60 + [429]
+        codes = [say(client, "not-an-id", "hi").status_code for _ in range(601)]
+    assert codes == [404] * 600 + [429]
 
 
 def test_the_tms_key_is_encrypted_and_never_shown(setup, caplog):

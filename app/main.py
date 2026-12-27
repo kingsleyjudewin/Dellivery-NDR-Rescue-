@@ -32,7 +32,8 @@ from app.tms.writer import Writer
 from app.worker import Worker
 from app.voice.heard import Heard
 
-REQUESTS_PER_MINUTE = 60  # per caller of the evaluation endpoints
+REQUESTS_PER_MINUTE = 60  # per caller of chat, voice turns and the webhook
+EVAL_REQUESTS_PER_MINUTE = 600  # per caller of the evaluation endpoints: a test plays many conversations at once
 LOGINS_PER_MINUTE = 10  # slows password guessing
 QUIET_PATHS = ("/ping", "/healthz")  # monitors calling these do not wake the worker
 
@@ -87,7 +88,7 @@ def create_app(tms_transport=None, llm_transport=None) -> FastAPI:
                     httpx.AsyncClient(timeout=20, transport=llm_transport) as llm_http:
                 app.state.pool, app.state.settings = pool, settings
                 app.state.service = build_service(settings, pool, tms_http, llm_http)
-                app.state.visitors = Limiter(limit=REQUESTS_PER_MINUTE)
+                app.state.visitors = Limiter(limit=EVAL_REQUESTS_PER_MINUTE)
                 app.state.logins = Limiter(limit=LOGINS_PER_MINUTE)
                 app.state.failed_logins = FailedLogins()
                 app.state.chatters = Limiter(limit=REQUESTS_PER_MINUTE)
